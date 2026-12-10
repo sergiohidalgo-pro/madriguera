@@ -17,19 +17,24 @@ export default async function handler(req, res) {
   const desc = "Un tema absurdo convertido en micro-lección animada en segundos. Haz la tuya.";
   const pending = lesson.status !== "ready" && lesson.status !== "error";
   const mode = lesson.mode === "rapida" ? "rapida" : "completa";
-  // Full mode with a real voice: the lesson's speechSynthesis is swapped for a bridge that asks
-  // this page to play each scene's ElevenLabs clip (an <audio> started by a tap here works on iOS).
-  const clips = lesson.status === "ready" && Array.isArray(lesson.audio) && lesson.audio.length ? lesson.audio : null;
-  const BRIDGE = `<script>(function(){var cur=null;var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;parent.postMessage({t:'say'},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
-  const lessonHtml = clips
+  // All narration plays from this top-level page: iOS Safari and installed PWAs block audio started
+  // inside a sandboxed iframe. The lesson's speechSynthesis is swapped for a bridge that posts each
+  // line here; we play the ElevenLabs clip when there is one, else speak it with the browser voice.
+  const ready = lesson.status === "ready" && !!lesson.html;
+  const clips = ready && Array.isArray(lesson.audio) ? lesson.audio.map((c) => c && c.url).filter(Boolean) : [];
+  const BRIDGE = `<script>(function(){var cur=null;var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;parent.postMessage({t:'say',text:String(u.text||'')},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
+  const lessonHtml = ready
     ? /<head[^>]*>/i.test(lesson.html)
       ? lesson.html.replace(/<head[^>]*>/i, (m) => m + BRIDGE)
       : BRIDGE + lesson.html
-    : lesson.html;
+    : "";
+  const unescape = (s) =>
+    s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const firstLine = ready ? unescape((lesson.html.match(/data-say="([^"]*)"/) || [])[1] || "").split("*").join("") : "";
   const body =
     lesson.status === "ready"
-      ? `<div class="stagewrap"><iframe sandbox="allow-scripts" srcdoc="${escape(lessonHtml || "")}" title="${escape(lesson.topic)}"></iframe>${
-          clips ? `<button id="voz" class="voz">▶ Ver con voz real 🎙️</button>` : ""
+      ? `<div class="stagewrap"><iframe sandbox="allow-scripts" srcdoc="${escape(lessonHtml)}" title="${escape(lesson.topic)}"></iframe>${
+          ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : "▶ Ver con voz 🔊"}</button>` : ""
         }</div>`
       : lesson.status === "error"
         ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p></div>`
@@ -60,12 +65,15 @@ export default async function handler(req, res) {
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(desc)}">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://madriguera-sh.vercel.app/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html,body{margin:0;height:100%;background:#0b0b14;color:#f5f3ff;font-family:system-ui,sans-serif}
   .stagewrap{position:relative;height:calc(100% - 56px - var(--hole,0px))}
   iframe{border:0;width:100%;height:100%;display:block}
-  .voz{position:absolute;inset:0;margin:auto;width:min(340px,80vw);height:72px;border:0;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#22d3ee);color:#fff;font-size:1.25rem;font-weight:800;cursor:pointer;box-shadow:0 0 0 100vmax #0b0b14cc}
+  .voz{position:absolute;inset:0;margin:auto;width:min(340px,80vw);height:72px;border:0;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#22d3ee);color:#fff;font-size:1.25rem;font-weight:800;cursor:pointer;box-shadow:0 0 0 100vmax #0b0b14f0}
   body:has(.hole){--hole:64px}
   .hole{height:64px;display:flex;align-items:center;gap:8px;padding:0 16px;overflow-x:auto;white-space:nowrap;border-top:1px solid #2a2850}
   .hole span{color:#a5a3c4;font-weight:700}
@@ -97,28 +105,43 @@ document.getElementById("share").onclick = async () => {
   else { await navigator.clipboard.writeText(location.href); document.getElementById("share").textContent = "¡Link copiado!"; }
 };
 </script>
-${clips ? `<script>
+${ready ? `<script>
 (function () {
-  const clips = ${JSON.stringify(clips.map((c) => c.url)).replace(/</g, "\\u003c")};
+  const clips = ${JSON.stringify(clips).replace(/</g, "\\u003c")};
+  const first = ${JSON.stringify(firstLine).replace(/</g, "\\u003c")};
   const frame = document.querySelector(".stagewrap iframe"), btn = document.getElementById("voz");
   const audio = new Audio(); audio.preload = "auto";
-  let idx = 0, primed = false;
-  const end = () => frame.contentWindow.postMessage({ t: "end" }, "*");
-  audio.onended = end; audio.onerror = end;
-  function play(i) {
-    if (!clips[i]) { setTimeout(end, 800); return; }
-    audio.src = clips[i]; audio.play().catch(() => setTimeout(end, 800));
+  const synth = window.speechSynthesis || null;
+  let voice = null;
+  const pickVoice = () => { if (!synth) return; const v = synth.getVoices(); voice = v.find((x) => /^es-ES/i.test(x.lang)) || v.find((x) => /^es/i.test(x.lang)) || null; };
+  if (synth) { pickVoice(); synth.onvoiceschanged = pickVoice; }
+  let idx = 0, primed = false, current = 0;
+  function say(i, text) {
+    const tok = ++current;
+    const done = () => { if (tok === current) frame.contentWindow.postMessage({ t: "end" }, "*"); };
+    if (clips[i]) {
+      audio.onended = done; audio.onerror = done;
+      audio.src = clips[i]; audio.play().catch(() => setTimeout(done, 800));
+    } else if (synth && text) {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = "es-ES"; if (voice) u.voice = voice;
+      u.onend = done; u.onerror = done;
+      synth.speak(u);
+    } else {
+      setTimeout(done, Math.max(2500, (text || "").length * 60));
+    }
   }
   btn.onclick = () => {
     btn.remove(); primed = true;
-    audio.src = clips[0]; audio.play().catch(() => {});
+    say(0, first); // inside the tap: unlocks audio and speech on iOS
     frame.contentWindow.postMessage("start", "*");
   };
   addEventListener("message", (e) => {
     if (e.source !== frame.contentWindow || !e.data || e.data.t !== "say") return;
     if (primed && idx === 0) { idx = 1; return; }
-    play(idx++);
+    say(idx++, e.data.text || "");
   });
+  addEventListener("pagehide", () => { if (synth) synth.cancel(); audio.pause(); });
 })();
 </script>` : ""}
 ${pending ? `<script>
