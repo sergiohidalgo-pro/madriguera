@@ -128,6 +128,47 @@ function extractHtml(text) {
   return text.slice(start, end + "</html>".length);
 }
 
+// Full mode: a real ElevenLabs voice per scene, stored in Supabase Storage (bucket "voces").
+// George (documentary), Clyde (gravelly pirate), Brian (deep trailer narrator), Gigi (kid).
+const VOICES = { normal: "JBFqnCBsd6RMkjVDRZzb", pirata: "2EiwWnXFnvU5JabPnv8n", trailer: "nPczCjzI2devNBz1zQrb", nino: "jBpfuIE2acCO8z3wKNLl" };
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+async function voices(id, html, style) {
+  const lines = [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
+  if (!lines.length) return null;
+  try {
+    return await Promise.all(
+      lines.map(async (text, i) => {
+        const tts = await fetch(
+          `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=mp3_44100_64`,
+          {
+            method: "POST",
+            headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+          },
+        );
+        if (!tts.ok) throw new Error(`elevenlabs ${tts.status}`);
+        const path = `voces/${id}/${i}.mp3`;
+        const up = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
+          method: "POST",
+          headers: {
+            apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+            Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+            "Content-Type": "audio/mpeg",
+            "x-upsert": "true",
+          },
+          body: Buffer.from(await tts.arrayBuffer()),
+        });
+        if (!up.ok) throw new Error(`storage ${up.status}`);
+        return { text, url: `${process.env.SUPABASE_URL}/storage/v1/object/public/${path}` };
+      }),
+    );
+  } catch (err) {
+    console.error("voices failed", id, err?.message);
+    return null;
+  }
+}
+
 // Rabbit hole: three even more absurd follow-up topics, generated in parallel with the lesson.
 async function nextTopics(topic, model) {
   try {
@@ -188,7 +229,12 @@ export default async function handler(req, res) {
     await supabase(`lessons?id=eq.${id}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ html, status: "ready", next: await nextPromise }),
+      body: JSON.stringify({
+        html,
+        status: "ready",
+        next: await nextPromise,
+        audio: !fast && process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style) : null,
+      }),
     });
     return res.status(200).json({ status: "ready" });
   } catch (err) {
