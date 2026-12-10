@@ -85,7 +85,7 @@ var text=s.getAttribute('data-say').split('*').join('');
 function done(){if(fired||my!==token||last)return;fired=true;clearTimeout(timer);timer=setTimeout(function(){if(my===token)go(i+1);},Math.max(600,6000-(Date.now()-t0)));}
 timer=setTimeout(done,Math.max(10000,text.length*85));
 if(!synth)return;
-synth.cancel();
+if(synth.speaking||synth.pending)synth.cancel();
 var u=new SpeechSynthesisUtterance(text);u.lang='es-ES';if(voice)u.voice=voice;u.rate=RATE;u.pitch=PITCH;
 u.onend=done;u.onerror=done;
 synth.speak(u);
@@ -129,10 +129,10 @@ function extractHtml(text) {
 }
 
 // Rabbit hole: three even more absurd follow-up topics, generated in parallel with the lesson.
-async function nextTopics(topic) {
+async function nextTopics(topic, model) {
   try {
     const message = await client.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 2000,
       output_config: { effort: "low" },
       system:
@@ -152,27 +152,33 @@ export default async function handler(req, res) {
   const id = req.body?.id;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "bad id" });
 
-  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status`)).json();
+  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status,mode`)).json();
   const lesson = rows[0];
   if (!lesson) return res.status(404).json({ error: "not found" });
   if (lesson.status !== "pending") return res.status(200).json({ status: lesson.status });
 
-  const nextPromise = nextTopics(lesson.topic);
+  const fast = lesson.mode === "rapida";
+  const model = fast ? "claude-haiku-5-5" : MODEL;
+  const nextPromise = nextTopics(lesson.topic, model);
   try {
-    const message = await client.beta.messages.create({
-      model: MODEL,
+    const params = {
+      model,
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low" },
       system: SYSTEM,
       messages: [
         {
           role: "user",
-          content: `Tema: ${lesson.topic}\nEstilo de narración: ${STYLES[lesson.style] || STYLES.normal}`,
+          content:
+            `Tema: ${lesson.topic}\nEstilo de narración: ${STYLES[lesson.style] || STYLES.normal}` +
+            (fast ? "\nModo rápido: solo 3 escenas más la final, y el HTML completo en menos de 9.000 caracteres." : ""),
         },
       ],
-    });
+    };
+    // Haiku has no server-side refusal fallback; Opus gets the default fallback routing.
+    const message = fast
+      ? await client.messages.create(params)
+      : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
 
     if (message.stop_reason === "refusal") throw new Error("refusal");
     const text = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");

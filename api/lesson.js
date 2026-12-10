@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).send("No existe");
 
   const r = await fetch(
-    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,next`,
+    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,next,mode`,
     { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}` } },
   );
   const lesson = (await r.json())[0];
@@ -15,10 +15,19 @@ export default async function handler(req, res) {
 
   const title = `${lesson.topic} · Madriguera`;
   const desc = "Un tema absurdo convertido en micro-lección animada en segundos. Haz la tuya.";
+  const pending = lesson.status !== "ready" && lesson.status !== "error";
+  const mode = lesson.mode === "rapida" ? "rapida" : "completa";
   const body =
     lesson.status === "ready"
       ? `<iframe sandbox="allow-scripts" srcdoc="${escape(lesson.html)}" title="${escape(lesson.topic)}"></iframe>`
-      : `<div class="wait"><div class="rabbit">🐇</div><p>${lesson.status === "error" ? "Esta lección se perdió en la madriguera." : "Cavando la lección…"}</p></div>`;
+      : lesson.status === "error"
+        ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p></div>`
+        : `<div class="wait pending"><div class="rabbit">🐇</div>
+<h1 class="topic">${escape(lesson.topic)}</h1>
+<div class="track" role="progressbar" aria-label="Progreso de la lección"><div id="fill"></div></div>
+<p id="stage" class="stage">Leyendo tu tema absurdo…</p>
+<p id="fact" class="fact"></p>
+<p class="share-hint">Mientras tanto, comparte el link: la lección aparecerá aquí sola.</p></div>`;
 
   const next = Array.isArray(lesson.next) ? lesson.next.slice(0, 3) : [];
   const hole = next.length
@@ -37,7 +46,6 @@ export default async function handler(req, res) {
 <meta property="og:description" content="${escape(desc)}">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-${lesson.status === "ready" ? "" : '<meta http-equiv="refresh" content="5">'}
 <style>
   html,body{margin:0;height:100%;background:#0b0b14;color:#f5f3ff;font-family:system-ui,sans-serif}
   iframe{border:0;width:100%;height:calc(100% - 56px - var(--hole,0px));display:block}
@@ -51,6 +59,13 @@ ${lesson.status === "ready" ? "" : '<meta http-equiv="refresh" content="5">'}
   .bar button{background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
   .wait{height:calc(100% - 56px);display:grid;place-content:center;text-align:center;font-size:1.3rem}
   .rabbit{font-size:5rem;animation:dig 1s ease-in-out infinite alternate}
+  .wait.pending{padding:0 20px;overflow-y:auto;align-content:center;gap:4px}
+  .topic{font-size:clamp(1.6rem,6vw,2.6rem);margin:8px 0 16px;line-height:1.15;overflow-wrap:anywhere}
+  .track{width:min(480px,86vw);height:12px;background:#1d1b3a;border:1px solid #2a2850;border-radius:999px;overflow:hidden;margin:0 auto}
+  #fill{height:100%;width:0;background:linear-gradient(90deg,#7c3aed,#c4b5fd);border-radius:999px;transition:width .5s linear}
+  .stage{font-size:1.1rem;margin:14px 0 6px;color:#c4b5fd;font-weight:600}
+  .fact{font-size:1rem;color:#a5a3c4;max-width:34rem;margin:8px auto;min-height:3.2em;transition:opacity .4s}
+  .share-hint{font-size:.95rem;color:#a5a3c4;margin:12px 0 0}
   @keyframes dig{to{transform:translateY(12px) rotate(-8deg)}}
 </style></head>
 <body>
@@ -64,5 +79,50 @@ document.getElementById("share").onclick = async () => {
   else { await navigator.clipboard.writeText(location.href); document.getElementById("share").textContent = "¡Link copiado!"; }
 };
 </script>
+${pending ? `<script>
+(function () {
+  const URL_ = ${JSON.stringify(process.env.SUPABASE_URL || "").replace(/</g, "\\u003c")};
+  const KEY = ${JSON.stringify(process.env.SUPABASE_ANON_KEY || "").replace(/</g, "\\u003c")};
+  const ID = ${JSON.stringify(id)};
+  const TOTAL = ${JSON.stringify(mode === "rapida" ? 15 : 60)} * 1000;
+  const STAGES = ["Leyendo tu tema absurdo…", "Buscando datos (casi) reales…", "Dibujando a los personajes…", "Ensayando la voz…", "Puliendo los subtítulos…"];
+  const FACTS = [
+    "Los dientes de los conejos nunca dejan de crecer.",
+    "Un conejo puede ver casi 360° a su alrededor.",
+    "Una madriguera de conejos, llamada warren en inglés, puede tener decenas de entradas y túneles.",
+    "Cuando un conejo muy feliz salta y gira en el aire, se llama binky.",
+    "Los conejos no pueden vomitar.",
+    "Los wombats hacen caca en forma de cubos.",
+    "Los pulpos tienen tres corazones.",
+    "La miel bien guardada prácticamente no se echa a perder."
+  ];
+  const fill = document.getElementById("fill"), stage = document.getElementById("stage"), fact = document.getElementById("fact");
+  const t0 = Date.now();
+  function pct() {
+    const x = (Date.now() - t0) / TOTAL;
+    // linear to 70% at 60% of the time, then slows asymptotically toward 95%
+    if (x < 0.6) return (x / 0.6) * 70;
+    return 70 + 25 * (1 - Math.exp(-(x - 0.6) * 2.5));
+  }
+  function tick() {
+    const p = Math.min(pct(), 95);
+    fill.style.width = p.toFixed(1) + "%";
+    stage.textContent = STAGES[Math.min(STAGES.length - 1, Math.floor((p / 95) * STAGES.length))];
+  }
+  tick(); setInterval(tick, 500);
+  let fi = Math.floor(Math.random() * FACTS.length);
+  function showFact() { fact.style.opacity = 0; setTimeout(() => { fact.textContent = "🐇 ¿Sabías que? " + FACTS[fi++ % FACTS.length]; fact.style.opacity = 1; }, 300); }
+  showFact(); setInterval(showFact, 5000);
+  async function poll() {
+    try {
+      const r = await fetch(URL_ + "/rest/v1/lessons?id=eq." + encodeURIComponent(ID) + "&select=status", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store" });
+      const rows = await r.json();
+      const st = rows && rows[0] && rows[0].status;
+      if (st === "ready" || st === "error") { fill.style.width = "100%"; location.reload(); }
+    } catch (e) {}
+  }
+  setInterval(poll, 3000);
+})();
+</script>` : ""}
 </body></html>`);
 }

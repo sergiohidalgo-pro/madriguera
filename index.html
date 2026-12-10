@@ -24,6 +24,14 @@
   select{background:#111122;color:var(--ink);border:2px solid #2d2b4a}
   button{background:linear-gradient(90deg,var(--accent),#6d28d9);color:#fff;font-weight:800;cursor:pointer}
   button:disabled{opacity:.6;cursor:wait}
+  .opts{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin:4px 0 10px}
+  .modes{display:flex;gap:8px;flex-wrap:wrap}
+  .modes label{background:#12122a;border:2px solid #2d2b4a;border-radius:12px;padding:8px 12px;cursor:pointer;font-weight:700}
+  .modes label:has(input:checked){border-color:var(--accent2);background:#0f2533}
+  .modes input{accent-color:var(--accent2)}
+  .modes small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+  .help{margin:0;color:var(--muted);font-size:.95rem;flex:1 1 260px}
+  .help b{color:var(--ink)}
   .ideas{color:var(--muted);font-size:.95rem}
   .ideas a{color:#c4b5fd;cursor:pointer;text-decoration:underline dotted}
   .count{margin:36px 0 12px;font-size:1.1rem;color:var(--muted)}
@@ -65,6 +73,13 @@
     </select>
     <button id="go">Cavar lección</button>
   </form>
+  <div class="opts">
+    <div class="modes" role="radiogroup" aria-label="Velocidad">
+      <label><input type="radio" name="mode" value="rapida" checked> ⚡ Rápida <small>~15 s · pocos datos, ideal en el celular</small></label>
+      <label><input type="radio" name="mode" value="completa"> 🎨 Completa <small>~1 min · más escenas y detalle</small></label>
+    </div>
+    <p id="styleHelp" class="help"></p>
+  </div>
   <p class="ideas">Ideas: <a>historia secreta del completo italiano</a> · <a>la vida emocional de una palta</a> · <a>por qué Santiago tiene tantos perros callejeros filósofos</a></p>
 
   <ol class="how">
@@ -137,6 +152,17 @@ sb.channel("wall")
   })
   .subscribe();
 
+const STYLE_HELP = {
+  normal: "<b>Documental:</b> un narrador curioso y entusiasta, como un documental de naturaleza.",
+  pirata: "<b>Pirata:</b> un capitán con jerga de mar te cuenta el tema entre olas y tesoros. ¡Arrr!",
+  trailer: "<b>Trailer de Hollywood:</b> voz grave, música épica imaginaria y frases dramáticas.",
+  nino: "<b>Para un niño de 5:</b> explicación tierna y simple, con colores pastel.",
+};
+const styleSel = document.getElementById("style");
+const showHelp = () => (document.getElementById("styleHelp").innerHTML = STYLE_HELP[styleSel.value]);
+styleSel.onchange = showHelp;
+showHelp();
+
 // Rabbit hole links arrive as /?go=1&t=<topic>: prefill and dig right away.
 const params = new URLSearchParams(location.search);
 if (params.get("t")) {
@@ -155,7 +181,8 @@ document.getElementById("f").onsubmit = async (e) => {
   btn.disabled = true;
   btn.textContent = "Cavando…";
   const id = crypto.randomUUID();
-  const { error } = await sb.from("lessons").insert({ id, topic, style });
+  const mode = document.querySelector('input[name="mode"]:checked')?.value || "rapida";
+  const { error } = await sb.from("lessons").insert({ id, topic, style, mode });
   if (error) { alert("No se pudo: " + error.message); btn.disabled = false; btn.textContent = "Cavar lección"; return; }
   render({ id, topic, status: "pending" });
   document.getElementById("topic").value = "";
