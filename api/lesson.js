@@ -84,7 +84,7 @@ ${pending ? `<script>
   const URL_ = ${JSON.stringify(process.env.SUPABASE_URL || "").replace(/</g, "\\u003c")};
   const KEY = ${JSON.stringify(process.env.SUPABASE_ANON_KEY || "").replace(/</g, "\\u003c")};
   const ID = ${JSON.stringify(id)};
-  const TOTAL = ${JSON.stringify(mode === "rapida" ? 15 : 60)} * 1000;
+  const TOTAL = ${JSON.stringify(mode === "rapida" ? 25 : 70)} * 1000;
   const STAGES = ["Leyendo tu tema absurdo…", "Buscando datos (casi) reales…", "Dibujando a los personajes…", "Ensayando la voz…", "Puliendo los subtítulos…"];
   const FACTS = [
     "Los dientes de los conejos nunca dejan de crecer.",
