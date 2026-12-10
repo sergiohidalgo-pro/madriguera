@@ -136,17 +136,41 @@ const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/
 async function voices(id, html, style) {
   const lines = [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
   if (!lines.length) return null;
+  // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
+  const say = async (text) => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const r = await fetch(
+        `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=mp3_44100_64`,
+        {
+          method: "POST",
+          headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+        },
+      );
+      if (r.status !== 429) return r;
+      await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
+    }
+    throw new Error("elevenlabs busy");
+  };
+  const pool = async (items, n, fn) => {
+    const out = new Array(items.length);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: n }, async () => {
+        while (next < items.length) {
+          const i = next++;
+          out[i] = await fn(items[i], i);
+        }
+      }),
+    );
+    return out;
+  };
   try {
-    return await Promise.all(
-      lines.map(async (text, i) => {
-        const tts = await fetch(
-          `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=mp3_44100_64`,
-          {
-            method: "POST",
-            headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
-            body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
-          },
-        );
+    return await pool(
+      lines,
+      2,
+      async (text, i) => {
+        const tts = await say(text);
         if (!tts.ok) throw new Error(`elevenlabs ${tts.status}`);
         const path = `voces/${id}/${i}.mp3`;
         const up = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
@@ -161,7 +185,7 @@ async function voices(id, html, style) {
         });
         if (!up.ok) throw new Error(`storage ${up.status}`);
         return { text, url: `${process.env.SUPABASE_URL}/storage/v1/object/public/${path}` };
-      }),
+      },
     );
   } catch (err) {
     console.error("voices failed", id, err?.message);

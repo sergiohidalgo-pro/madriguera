@@ -1,29 +1,37 @@
 # 🐇 Madriguera
 
-Escribe una tontera y en 30 segundos tienes un mini documental animado para mandarle a tus amigos.
+Escribe una tontera y en menos de un minuto tienes un mini documental animado, con voz y link propio para mandárselo a tus amigos.
 
 **En vivo:** https://madriguera-sh.vercel.app
 
 ## Por qué es cool
 
-- Cualquier tema absurdo ("la vida emocional de una palta") se convierte en una lección animada de 5 escenas, con voz narrada y datos curiosos al final.
+- Cualquier tema absurdo ("la vida emocional de una palta") se vuelve una lección animada de 5 escenas, con subtítulos, narración y tres datos curiosos al final.
 - Cuatro estilos de narración: documental, pirata, trailer de Hollywood o para un niño de 5.
-- Cada lección tiene su propio link para compartir (con vista previa en WhatsApp y X), y un muro en vivo donde ves aparecer los temas de toda la sala, con QR para sumarse desde el celular.
+- Cada lección tiene su link `/l/<id>` con vista previa (OG tags) para WhatsApp y X.
+- Un muro en vivo donde toda la sala ve aparecer los temas que manda por QR.
+- Madriguera de conejo: cada lección sugiere 3 temas todavía más absurdos para seguir cavando.
+
+## Cómo usarlo
+
+1. Escanea el QR o entra al link y escribe un tema absurdo.
+2. Elige modo y estilo: ⚡ Rápida (Haiku, ~25 s, liviana, ideal para el celular) o 🎨 Completa (Opus, ~1 min, más rica y con voz real).
+3. Mira tu lección, compártela o sigue la madriguera con uno de los 3 temas sugeridos.
 
 ## Cómo usa Supabase
 
-- **Postgres:** una tabla `lessons` (tema, estilo, estado `pending` / `ready` / `error` y el HTML de la lección). Migración en `supabase/migrations/`.
-- **RLS:** cualquiera puede leer las lecciones e insertar un tema nuevo (solo con estado `pending` y sin HTML). Nadie puede editar ni borrar desde el cliente; solo el servidor, con la service role, completa la lección.
-- **Realtime:** el muro en vivo usa `postgres_changes` sobre `lessons`; las tarjetas aparecen como "cavando…" y pasan a "lista" sin recargar.
-- **Claude** genera el HTML de la lección en una función de Vercel (`api/generate.js`) y lo guarda en Supabase.
+- **Postgres + RLS:** tabla `lessons` (tema, estilo, modo, estado `pending` / `ready` / `error`, HTML, audio y temas siguientes). Cualquiera lee e inserta un tema `pending` sin HTML; nadie edita ni borra desde el cliente. Solo el servidor, con la service role, completa la lección.
+- **Realtime:** el muro usa `postgres_changes` sobre `lessons`. Las tarjetas aparecen como "cavando…" y pasan a "lista" sin recargar.
+- **Storage:** bucket público `voces` con un mp3 por escena para las lecciones del modo Completa.
+- Migraciones en `supabase/migrations/`.
 
-## Cómo funciona
+## Stack
 
-1. Escribes un tema y eliges un estilo; el navegador inserta la fila en `lessons` con estado `pending`.
-2. El muro en vivo la muestra al instante vía Supabase Realtime, y se llama a la función `/api/generate`.
-3. La función le pide a Claude un documento HTML animado y autocontenido (5 escenas, narración con `speechSynthesis`) y lo guarda en la fila con estado `ready`.
-4. La lección se abre en `/l/:id`, lista para compartir con un botón.
+- Funciones de Vercel (`api/generate.js`, `api/lesson.js`), sin build: HTML, CSS y JS a mano.
+- Claude Haiku (modo Rápida) y Opus (modo Completa) escriben la lección como HTML autocontenido con escenas SVG animadas.
+- ElevenLabs pone la voz real de cada estilo; el modo Rápida usa la voz del navegador.
+- Supabase para datos, tiempo real y archivos.
 
 ---
 
-Hecho en vivo en el Supabase Builder Day Santiago, 10-dic-2026.
+Esto es lo que construí hoy en el Supabase Builder Day Santiago, 10-dic-2026.
