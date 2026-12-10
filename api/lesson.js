@@ -22,7 +22,7 @@ export default async function handler(req, res) {
   // line here; we play the ElevenLabs clip when there is one, else speak it with the browser voice.
   const ready = lesson.status === "ready" && !!lesson.html;
   const clips = ready && Array.isArray(lesson.audio) ? lesson.audio.map((c) => c && c.url).filter(Boolean) : [];
-  const BRIDGE = `<script>(function(){var cur=null;var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;parent.postMessage({t:'say',text:String(u.text||'')},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
+  const BRIDGE = `<script>(function(){var cur=null;function retime(d){var sp=document.querySelectorAll('.scene.on .sub span');var n=sp.length;if(!n||!(d>0))return;var st=d*0.9/n;for(var k=0;k<n;k++)sp[k].style.animationDelay=(k*st).toFixed(2)+'s';}var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;var t=String(u.text||'');retime(t.split(/\\s+/).length*0.38);parent.postMessage({t:'say',text:t},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='dur'){retime(d.d);}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
   const lessonHtml = ready
     ? /<head[^>]*>/i.test(lesson.html)
       ? lesson.html.replace(/<head[^>]*>/i, (m) => m + BRIDGE)
@@ -121,6 +121,7 @@ ${ready ? `<script>
     const done = () => { if (tok === current) frame.contentWindow.postMessage({ t: "end" }, "*"); };
     if (clips[i]) {
       audio.onended = done; audio.onerror = done;
+      audio.onloadedmetadata = () => { if (tok === current && isFinite(audio.duration)) frame.contentWindow.postMessage({ t: "dur", d: audio.duration }, "*"); };
       audio.src = clips[i]; audio.play().catch(() => setTimeout(done, 800));
     } else if (synth && text) {
       synth.cancel();
