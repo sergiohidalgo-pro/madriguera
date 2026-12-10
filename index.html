@@ -122,12 +122,12 @@ function render(l) {
   }
   el.className = "card " + l.status;
   el.querySelector(".t").textContent = l.topic;
-  el.querySelector(".s").textContent = label[l.status] || l.status;
+  el.querySelector(".s").textContent = (l.mode === "completa" ? "🎨 completa · " : "⚡ rápida · ") + (label[l.status] || l.status);
   document.getElementById("n").textContent = cards.size;
 }
 
 // First paint with a plain fetch, so the wall shows up even before the realtime client loads.
-const data = await rest("lessons?select=id,topic,status,created_at&order=created_at.asc&limit=200");
+const data = await rest("lessons?select=id,topic,status,mode,created_at&order=created_at.asc&limit=200");
 (Array.isArray(data) ? data : []).forEach(render);
 
 async function showFeatured() {
@@ -184,7 +184,7 @@ document.getElementById("f").onsubmit = async (e) => {
   const mode = document.querySelector('input[name="mode"]:checked')?.value || "rapida";
   const { error } = await sb.from("lessons").insert({ id, topic, style, mode });
   if (error) { alert("No se pudo: " + error.message); btn.disabled = false; btn.textContent = "Cavar lección"; return; }
-  render({ id, topic, status: "pending" });
+  render({ id, topic, mode, status: "pending" });
   document.getElementById("topic").value = "";
   btn.disabled = false;
   btn.textContent = "Cavar lección";

@@ -55,6 +55,7 @@ export default async function handler(req, res) {
   .hole a{background:#1d1b3a;border:1px solid #7c3aed;color:#f5f3ff;border-radius:999px;padding:8px 14px;text-decoration:none;font-size:.95rem}
   .hole a:hover{background:#7c3aed}
   .bar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px}
+  .bar .mode{font-size:.85rem;color:#a5a3c4;border:1px solid #2a2850;border-radius:999px;padding:4px 10px}
   .bar a{color:#c4b5fd;text-decoration:none;font-weight:600}
   .bar button{background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
   .wait{height:calc(100% - 56px);display:grid;place-content:center;text-align:center;font-size:1.3rem}
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
   @keyframes dig{to{transform:translateY(12px) rotate(-8deg)}}
 </style></head>
 <body>
-<div class="bar"><a href="/">🐇 Madriguera</a><button id="share">Compartir</button></div>
+<div class="bar"><a href="/">🐇 Madriguera</a><span class="mode"></span><button id="share">Compartir</button></div>
 ${body}
 ${hole}
 <script>
