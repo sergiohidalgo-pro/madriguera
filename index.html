@@ -137,6 +137,13 @@ sb.channel("wall")
   })
   .subscribe();
 
+// Rabbit hole links arrive as /?go=1&t=<topic>: prefill and dig right away.
+const params = new URLSearchParams(location.search);
+if (params.get("t")) {
+  document.getElementById("topic").value = params.get("t").slice(0, 140);
+  if (params.get("go") === "1") setTimeout(() => document.getElementById("f").requestSubmit(), 300);
+}
+
 document.querySelectorAll(".ideas a").forEach((a) => (a.onclick = () => (document.getElementById("topic").value = a.textContent)));
 
 document.getElementById("f").onsubmit = async (e) => {
