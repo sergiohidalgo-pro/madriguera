@@ -133,18 +133,21 @@ function extractHtml(text) {
 const VOICES = { normal: "JBFqnCBsd6RMkjVDRZzb", pirata: "2EiwWnXFnvU5JabPnv8n", trailer: "nPczCjzI2devNBz1zQrb", nino: "jBpfuIE2acCO8z3wKNLl" };
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-async function voices(id, html, style) {
+async function voices(id, html, style, fast) {
+  // Fast mode: lighter model and a 32 kbps mp3 so phones on weak networks download little.
+  const fmt = fast ? "mp3_22050_32" : "mp3_44100_64";
+  const ttsModel = fast ? "eleven_flash_v2_5" : "eleven_multilingual_v2";
   const lines = [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
   if (!lines.length) return null;
   // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
   const say = async (text) => {
     for (let attempt = 0; attempt < 4; attempt++) {
       const r = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=mp3_44100_64`,
+        `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=${fmt}`,
         {
           method: "POST",
           headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+          body: JSON.stringify({ text, model_id: ttsModel }),
         },
       );
       if (r.status !== 429) return r;
@@ -257,7 +260,7 @@ export default async function handler(req, res) {
         html,
         status: "ready",
         next: await nextPromise,
-        audio: !fast && process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style) : null,
+        audio: process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style, fast) : null,
       }),
     });
     return res.status(200).json({ status: "ready" });

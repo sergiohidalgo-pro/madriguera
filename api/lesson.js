@@ -131,17 +131,41 @@ ${ready ? `<script>
       setTimeout(done, Math.max(2500, (text || "").length * 60));
     }
   }
+  // Background music per style, quiet under the voice. Web Audio gain because iOS ignores
+  // <audio>.volume; it fades out when no new line arrives for a while (the lesson ended).
+  const MUSIC = ${JSON.stringify(`${process.env.SUPABASE_URL}/storage/v1/object/public/voces/music/${["pirata", "trailer", "nino"].includes(lesson.style) ? lesson.style : "normal"}.mp3`)};
+  let actx = null, gain = null, idle = null, fallback = null;
+  function startMusic() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { fallback = new Audio(MUSIC); fallback.loop = true; fallback.volume = 0.12; fallback.play().catch(() => {}); return; }
+    actx = new AC(); actx.resume();
+    gain = actx.createGain(); gain.gain.value = 0.14; gain.connect(actx.destination);
+    fetch(MUSIC).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then((data) => {
+      const src = actx.createBufferSource(); src.buffer = data; src.loop = true; src.connect(gain); src.start();
+    }).catch(() => {});
+  }
+  function keepMusic() {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      if (gain) { gain.gain.setValueAtTime(gain.gain.value, actx.currentTime); gain.gain.linearRampToValueAtTime(0, actx.currentTime + 3); }
+      if (fallback) fallback.pause();
+    }, 25000);
+  }
   btn.onclick = () => {
     btn.remove(); primed = true;
+    startMusic();
     say(0, first); // inside the tap: unlocks audio and speech on iOS
+    keepMusic();
     frame.contentWindow.postMessage("start", "*");
   };
   addEventListener("message", (e) => {
     if (e.source !== frame.contentWindow || !e.data || e.data.t !== "say") return;
+    keepMusic();
     if (primed && idx === 0) { idx = 1; return; }
     say(idx++, e.data.text || "");
   });
-  addEventListener("pagehide", () => { if (synth) synth.cancel(); audio.pause(); });
+  addEventListener("pagehide", () => { if (synth) synth.cancel(); audio.pause(); if (actx) actx.close(); if (fallback) fallback.pause(); });
 })();
 </script>` : ""}
 ${pending ? `<script>
