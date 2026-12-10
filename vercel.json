@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/l/:id", "destination": "/api/lesson?id=:id" }
+  ],
+  "functions": {
+    "api/generate.js": { "maxDuration": 120 }
+  }
+}

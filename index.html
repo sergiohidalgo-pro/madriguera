@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madriguera · cualquier tema absurdo, una lección en segundos</title>
+<meta property="og:title" content="Madriguera 🐇">
+<meta property="og:description" content="Escribe un tema absurdo y en segundos tienes una micro-lección animada para compartir.">
+<style>
+  :root{--bg:#0b0b14;--card:#161629;--ink:#f5f3ff;--muted:#a5a3c4;--accent:#8b5cf6;--accent2:#22d3ee;--ok:#34d399}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#2a1a5e 0,transparent 60%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+  main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}
+  h1{font-size:clamp(2.4rem,7vw,4.6rem);line-height:1;margin:.2em 0;letter-spacing:-.03em}
+  h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);font-size:clamp(1rem,2.4vw,1.3rem);max-width:36ch}
+  .qr{background:#fff;border-radius:16px;padding:10px;text-align:center;color:#111;font-weight:700;font-size:.85rem}
+  .qr img{display:block;width:150px;height:150px}
+  form{display:flex;gap:10px;flex-wrap:wrap;margin:28px 0 8px}
+  input{flex:1 1 320px;font-size:1.2rem;padding:16px 18px;border-radius:14px;border:2px solid #2d2b4a;background:#111122;color:var(--ink)}
+  input:focus{outline:none;border-color:var(--accent)}
+  select,button{font-size:1rem;padding:14px 16px;border-radius:14px;border:0}
+  select{background:#111122;color:var(--ink);border:2px solid #2d2b4a}
+  button{background:linear-gradient(90deg,var(--accent),#6d28d9);color:#fff;font-weight:800;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  .ideas{color:var(--muted);font-size:.95rem}
+  .ideas a{color:#c4b5fd;cursor:pointer;text-decoration:underline dotted}
+  .count{margin:36px 0 12px;font-size:1.1rem;color:var(--muted)}
+  .count b{color:var(--ink);font-size:1.6rem}
+  #wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid #2a2850;border-radius:18px;padding:16px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-decoration:none;color:inherit;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+  .card:hover{border-color:var(--accent)}
+  .card .t{font-weight:700;font-size:1.1rem}
+  .card .s{font-size:.85rem;color:var(--muted)}
+  .card.ready .s{color:var(--ok)}
+  .card.pending{background:linear-gradient(110deg,#161629 30%,#221d45 50%,#161629 70%);background-size:300% 100%;animation:pop .5s,shimmer 1.6s linear infinite}
+  @keyframes pop{from{transform:scale(.6);opacity:0}}
+  @keyframes shimmer{to{background-position:-300% 0}}
+  footer{margin-top:48px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>🐇 <span>Madriguera</span></h1>
+      <p class="lead">Escribe cualquier tema absurdo. En segundos es una micro-lección animada, con voz y link propio para compartir.</p>
+    </div>
+    <div class="qr"><img id="qr" alt="QR para abrir Madriguera en tu celular">Escanea y manda tu tema</div>
+  </header>
+
+  <form id="f">
+    <input id="topic" maxlength="140" required placeholder="¿Por qué los gatos odian los lunes?" autocomplete="off">
+    <select id="style" aria-label="Estilo">
+      <option value="normal">🎬 Documental</option>
+      <option value="pirata">🏴‍☠️ Pirata</option>
+      <option value="trailer">🍿 Trailer de Hollywood</option>
+      <option value="nino">🧸 Para un niño de 5</option>
+    </select>
+    <button id="go">Cavar lección</button>
+  </form>
+  <p class="ideas">Ideas: <a>historia secreta del completo italiano</a> · <a>la vida emocional de una palta</a> · <a>por qué Santiago tiene tantos perros callejeros filósofos</a></p>
+
+  <p class="count"><b id="n">0</b> lecciones cavadas en vivo</p>
+  <section id="wall" aria-live="polite"></section>
+  <footer>Hecho en vivo en el Supabase Builder Day Santiago · Supabase Realtime + Claude</footer>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
+
+const cfg = await (await fetch("/api/config")).json();
+const sb = createClient(cfg.url, cfg.anonKey);
+const wall = document.getElementById("wall");
+const cards = new Map();
+
+document.getElementById("qr").src =
+  "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + encodeURIComponent(location.origin);
+
+const label = { pending: "cavando…", ready: "▶ lista, ábrela", error: "se perdió en la madriguera" };
+
+function render(l) {
+  let el = cards.get(l.id);
+  if (!el) {
+    el = document.createElement("a");
+    el.href = "/l/" + l.id;
+    el.innerHTML = '<div class="t"></div><div class="s"></div>';
+    cards.set(l.id, el);
+    wall.prepend(el);
+  }
+  el.className = "card " + l.status;
+  el.querySelector(".t").textContent = l.topic;
+  el.querySelector(".s").textContent = label[l.status] || l.status;
+  document.getElementById("n").textContent = cards.size;
+}
+
+const { data } = await sb.from("lessons").select("id,topic,status,created_at").order("created_at", { ascending: true }).limit(200);
+(data || []).forEach(render);
+
+sb.channel("wall")
+  .on("postgres_changes", { event: "*", schema: "public", table: "lessons" }, (p) => p.new?.id && render(p.new))
+  .subscribe();
+
+document.querySelectorAll(".ideas a").forEach((a) => (a.onclick = () => (document.getElementById("topic").value = a.textContent)));
+
+document.getElementById("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("go");
+  const topic = document.getElementById("topic").value.trim();
+  const style = document.getElementById("style").value;
+  if (topic.length < 2) return;
+  btn.disabled = true;
+  btn.textContent = "Cavando…";
+  const id = crypto.randomUUID();
+  const { error } = await sb.from("lessons").insert({ id, topic, style });
+  if (error) { alert("No se pudo: " + error.message); btn.disabled = false; btn.textContent = "Cavar lección"; return; }
+  render({ id, topic, status: "pending" });
+  document.getElementById("topic").value = "";
+  btn.disabled = false;
+  btn.textContent = "Cavar lección";
+  fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  location.href = "/l/" + id;
+};
+</script>
+</body>
+</html>
