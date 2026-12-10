@@ -52,6 +52,10 @@ export default async function handler(req, res) {
   res.status(200).send(`<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b14">
 <title>${escape(title)}</title>
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(desc)}">
