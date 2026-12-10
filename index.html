@@ -38,6 +38,11 @@
   @keyframes pop{from{transform:scale(.6);opacity:0}}
   @keyframes shimmer{to{background-position:-300% 0}}
   footer{margin-top:48px;color:var(--muted);font-size:.85rem}
+  .how{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .how li{background:#12122a;border:1px solid #2a2850;border-radius:14px;padding:12px 14px;color:var(--muted)}
+  .how b{color:var(--accent2)}
+  #featured iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:18px;background:#000;box-shadow:0 20px 60px #7c3aed44}
+  #featured a{color:#c4b5fd;font-size:1rem}
 </style>
 </head>
 <body>
@@ -62,16 +67,27 @@
   </form>
   <p class="ideas">Ideas: <a>historia secreta del completo italiano</a> · <a>la vida emocional de una palta</a> · <a>por qué Santiago tiene tantos perros callejeros filósofos</a></p>
 
+  <ol class="how">
+    <li><b>1.</b> Escribes una tontera</li>
+    <li><b>2.</b> Claude la convierte en un mini documental animado con voz</li>
+    <li><b>3.</b> Te queda un link para mandarle a tus amigos</li>
+    <li><b>4.</b> Todos ven el muro llenarse en vivo con Supabase Realtime</li>
+  </ol>
+
+  <section id="featured" hidden>
+    <p class="count">Última lección cavada: <b id="ftitle"></b> <a id="flink">abrir ↗</a></p>
+    <iframe id="fframe" sandbox="allow-scripts" title="Última lección"></iframe>
+  </section>
+
   <p class="count"><b id="n">0</b> lecciones cavadas en vivo</p>
   <section id="wall" aria-live="polite"></section>
   <footer>Hecho en vivo en el Supabase Builder Day Santiago · Supabase Realtime + Claude</footer>
 </main>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-
 const cfg = await (await fetch("/api/config")).json();
-const sb = createClient(cfg.url, cfg.anonKey);
+const rest = (path) =>
+  fetch(`${cfg.url}/rest/v1/${path}`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` } }).then((r) => r.json());
 const wall = document.getElementById("wall");
 const cards = new Map();
 
@@ -95,11 +111,30 @@ function render(l) {
   document.getElementById("n").textContent = cards.size;
 }
 
-const { data } = await sb.from("lessons").select("id,topic,status,created_at").order("created_at", { ascending: true }).limit(200);
-(data || []).forEach(render);
+// First paint with a plain fetch, so the wall shows up even before the realtime client loads.
+const data = await rest("lessons?select=id,topic,status,created_at&order=created_at.asc&limit=200");
+(Array.isArray(data) ? data : []).forEach(render);
+
+async function showFeatured() {
+  const [last] = await rest("lessons?select=id,topic,html&status=eq.ready&order=created_at.desc&limit=1");
+  if (!last) return;
+  document.getElementById("featured").hidden = false;
+  document.getElementById("ftitle").textContent = last.topic;
+  document.getElementById("flink").href = "/l/" + last.id;
+  const frame = document.getElementById("fframe");
+  if (frame.dataset.id !== last.id) { frame.dataset.id = last.id; frame.srcdoc = last.html; }
+}
+showFeatured();
+
+const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
+const sb = createClient(cfg.url, cfg.anonKey);
 
 sb.channel("wall")
-  .on("postgres_changes", { event: "*", schema: "public", table: "lessons" }, (p) => p.new?.id && render(p.new))
+  .on("postgres_changes", { event: "*", schema: "public", table: "lessons" }, (p) => {
+    if (!p.new?.id) return;
+    render(p.new);
+    if (p.new.status === "ready") showFeatured();
+  })
   .subscribe();
 
 document.querySelectorAll(".ideas a").forEach((a) => (a.onclick = () => (document.getElementById("topic").value = a.textContent)));
