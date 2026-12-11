@@ -24,6 +24,7 @@
   .right{display:flex;flex-direction:column;gap:2vh;min-height:0;min-width:0}
   .frame{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:2.4vh;padding:.9vh;background:linear-gradient(135deg,#8b5cf633,#22d3ee22);box-shadow:0 20px 60px #7c3aed44;display:grid}
   .frame iframe{width:100%;height:100%;border:0;border-radius:1.8vh;background:#000;display:block}
+  .frame .empty[hidden]{display:none}
   .frame .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:min(2.2vw,4vh);text-align:center;padding:2vw}
   .live{position:absolute;top:-1.4vh;left:1.6vw;z-index:2;background:var(--bg);border:1px solid var(--accent2);color:var(--accent2);border-radius:999px;padding:.3vh 1vw;font-size:min(1vw,1.8vh);font-weight:800;letter-spacing:.05em}
   .live::before{content:"";display:inline-block;width:.5vw;height:.5vw;border-radius:50%;background:var(--accent2);margin-right:.5vw;animation:blink 1.4s infinite}
@@ -108,7 +109,7 @@ function newestReady() { return sorted().find((l) => l.status === "ready"); }
 function setFeatured(id) {
   currentId = id;
   lastSwitch = Date.now();
-  frame.src = "/l/" + id;
+  frame.src = "/l/" + id + "?embed=1";
   frame.hidden = false;
   document.getElementById("empty").hidden = true;
 }

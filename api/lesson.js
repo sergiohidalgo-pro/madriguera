@@ -21,6 +21,7 @@ export default async function handler(req, res) {
   // inside a sandboxed iframe. The lesson's speechSynthesis is swapped for a bridge that posts each
   // line here; we play the ElevenLabs clip when there is one, else speak it with the browser voice.
   const ready = lesson.status === "ready" && !!lesson.html;
+  const embed = req.query.embed === "1"; // projector: no tap-to-play overlay
   const clips = ready && Array.isArray(lesson.audio) ? lesson.audio.map((c) => c && c.url).filter(Boolean) : [];
   const BRIDGE = `<script>(function(){var cur=null;function retime(d){var sp=document.querySelectorAll('.scene.on .sub span');var n=sp.length;if(!n||!(d>0))return;var st=d*0.9/n;for(var k=0;k<n;k++)sp[k].style.animationDelay=(k*st).toFixed(2)+'s';}var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;var t=String(u.text||'');retime(t.split(/\\s+/).length*0.38);parent.postMessage({t:'say',text:t},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='dur'){retime(d.d);}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
   const lessonHtml = ready
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
   const body =
     lesson.status === "ready"
       ? `<div class="stagewrap"><iframe sandbox="allow-scripts" srcdoc="${escape(lessonHtml)}" title="${escape(lesson.topic)}"></iframe>${
-          ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : "▶ Ver con voz 🔊"}</button>` : ""
+          !embed && ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : "▶ Ver con voz 🔊"}</button>` : ""
         }</div>`
       : lesson.status === "error"
         ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p></div>`
@@ -117,7 +118,7 @@ document.getElementById("share").onclick = async () => {
   else { await navigator.clipboard.writeText(location.href); document.getElementById("share").textContent = "¡Link copiado!"; }
 };
 </script>
-${ready ? `<script>
+${!embed && ready ? `<script>
 (function () {
   const clips = ${JSON.stringify(clips).replace(/</g, "\\u003c")};
   const first = ${JSON.stringify(firstLine).replace(/</g, "\\u003c")};
