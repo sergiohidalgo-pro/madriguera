@@ -106,5 +106,5 @@ export async function launch({ chrome = findChrome() } = {}) {
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 
-  return { newPage, close };
+  return { newPage, close, call: (method, params) => send(method, params) };
 }

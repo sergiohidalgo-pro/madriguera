@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node export/cli.js <lesson-id | lesson.json> [-o out.mp4] [--seconds N]
+// node export/cli.js <lesson-id | lesson.json> [-o out.mp4] [--seconds N] [--fps 30] [--height 1920]
 // A lesson id is read from the public site; a JSON file holds { data, audio, style }.
 import { readFile } from "node:fs/promises";
 import { renderLesson } from "./render.js";
@@ -9,6 +9,8 @@ const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(name); return i === -1 ? dflt : args.splice(i, 2)[1]; };
 const out = opt("-o", "lesson.mp4");
 const seconds = Number(opt("--seconds", 0)); // render only the first N seconds (timing checks)
+const fps = Number(opt("--fps", 30));
+const height = Number(opt("--height", 1920)); // output pixels; the layout is always 540x960 CSS px
 const src = args[0];
 if (!src) { console.error("usage: node export/cli.js <lesson-id | lesson.json> [-o out.mp4]"); process.exit(2); }
 
@@ -31,6 +33,8 @@ let last = 0;
 const r = await renderLesson(lesson, out, {
   music,
   limit: seconds,
+  fps,
+  scale: height / 960,
   onFrame: (f, n) => {
     const pct = Math.floor((f / n) * 10);
     if (pct !== last) { last = pct; process.stderr.write(`${pct * 10}% `); }

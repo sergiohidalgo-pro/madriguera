@@ -26,14 +26,29 @@ export async function playerHtml(data, plan) {
 <script>${js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 }
 
-function run(cmd, args, { input } = {}) {
+// A stuck ffmpeg must not keep burning CPU on a host that bills for it: kill it after timeoutMs.
+function run(cmd, args, { input, timeoutMs = 120000 } = {}) {
   const proc = spawn(cmd, args, { stdio: [input ? "pipe" : "ignore", "ignore", "pipe"] });
-  let err = "";
+  let err = "", killed = false;
+  const timer = setTimeout(() => { killed = true; proc.kill("SIGKILL"); }, timeoutMs);
   proc.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
   const done = new Promise((ok, ko) =>
-    proc.on("close", (code) => (code === 0 ? ok() : ko(new Error(`${cmd} exited ${code}: ${err}`)))),
+    proc.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) ok();
+      else ko(new Error(killed ? `${cmd} timed out after ${timeoutMs / 1000} s` : `${cmd} exited ${code}: ${err}`));
+    }),
   );
   return { stdin: proc.stdin, done };
+}
+
+// ffmpeg reading HTTPS inputs (and looping one) can stall and spin; fetch the audio first, with a
+// deadline, and mix local files.
+async function download(url, file, timeoutMs = 30000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!r.ok) throw new Error(`download ${r.status}: ${url}`);
+  await writeFile(file, Buffer.from(await r.arrayBuffer()));
+  return file;
 }
 
 const write = (stream, buf) => new Promise((ok) => (stream.write(buf) ? ok() : stream.once("drain", ok)));
@@ -44,7 +59,7 @@ export function muxArgs(plan, { video, music, length = plan.total, out }) {
   const clips = plan.items.filter((it) => it.clip);
   const args = ["-y", "-loglevel", "error", "-i", video];
   clips.forEach((c) => args.push("-i", c.clip));
-  if (music) args.push("-stream_loop", "-1", "-i", music);
+  if (music) args.push("-stream_loop", "-1", "-t", String(length), "-i", music); // input-side cap: the loop never outlives the video
   const parts = clips.map((c, k) => {
     const ms = Math.round(c.start * 1000);
     return `[${k + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${k}]`;
@@ -65,14 +80,23 @@ export function muxArgs(plan, { video, music, length = plan.total, out }) {
 }
 
 // lesson: { data, audio, style }. Returns timing numbers for the report.
-export async function renderLesson(lesson, out, { fps = 30, width = 540, height = 960, scale = 2, music, limit = 0, onFrame } = {}) {
+export async function renderLesson(lesson, out, opts = {}) {
+  const work = await mkdtemp(join(tmpdir(), "madriguera-export-"));
+  try {
+    return await renderIn(work, lesson, out, opts);
+  } finally {
+    await rm(work, { recursive: true, force: true }); // also after a failure
+  }
+}
+
+async function renderIn(work, lesson, out, { fps = 30, width = 540, height = 960, scale = 2, music, limit = 0, onFrame } = {}) {
   const plan = timeline(lesson.data, Array.isArray(lesson.audio) ? lesson.audio : [], { outro: lesson.data.outro !== false });
   const length = limit > 0 ? Math.min(limit, plan.total) : plan.total; // seconds to export
-  const work = await mkdtemp(join(tmpdir(), "madriguera-export-"));
   const page = join(work, "lesson.html"), video = join(work, "video.mp4");
   await writeFile(page, await playerHtml(lesson.data, plan));
   const t0 = performance.now();
 
+  let chromeCpu = null;
   const browser = await launch();
   try {
     const tab = await browser.newPage();
@@ -83,7 +107,7 @@ export async function renderLesson(lesson, out, { fps = 30, width = 540, height 
     const enc = run("ffmpeg", [
       "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(fps), "-i", "-",
       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium", "-r", String(fps), video,
-    ], { input: true });
+    ], { input: true, timeoutMs: Math.max(120, length * 20) * 1000 });
     const frames = Math.ceil(length * fps);
     for (let f = 0; f < frames; f++) {
       const t = f / fps;
@@ -94,21 +118,28 @@ export async function renderLesson(lesson, out, { fps = 30, width = 540, height 
     }
     enc.stdin.end();
     await enc.done;
+    // Chrome's own CPU time across all its processes: what a host billing per CPU-second charges.
+    const info = await browser.call("SystemInfo.getProcessInfo").catch(() => null);
+    chromeCpu = info ? info.processInfo.reduce((s, p) => s + (p.cpuTime || 0), 0) : null;
   } finally {
     await browser.close();
   }
   const tFrames = performance.now();
 
-  const args = muxArgs(plan, { video, music, length, out });
+  const local = {
+    ...plan,
+    items: await Promise.all(plan.items.map(async (it, i) => (it.clip ? { ...it, clip: await download(it.clip, join(work, `clip-${i}.mp3`)) } : it))),
+  };
+  const bed = music ? await download(music, join(work, "music.mp3")) : undefined;
+  const args = muxArgs(local, { video, music: bed, length, out });
   await run("ffmpeg", args).done;
-  await rm(work, { recursive: true, force: true });
 
   const t1 = performance.now();
   return {
     total: plan.total,
     length,
     frames: Math.ceil(length * fps),
-    seconds: { frames: (tFrames - t0) / 1000, audio: (t1 - tFrames) / 1000, all: (t1 - t0) / 1000 },
+    seconds: { frames: (tFrames - t0) / 1000, audio: (t1 - tFrames) / 1000, all: (t1 - t0) / 1000, chromeCpu },
     plan,
   };
 }

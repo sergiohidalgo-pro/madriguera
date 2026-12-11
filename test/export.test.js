@@ -35,3 +35,9 @@ test("a lesson without voice or music keeps its silent video", () => {
   assert.equal(args.includes("-filter_complex"), false);
   assert.deepEqual(args.slice(args.indexOf("-map"), args.indexOf("-map") + 2), ["-map", "0:v"]);
 });
+
+test("the looped music input is capped at the video length, so ffmpeg always ends", () => {
+  const args = muxArgs(plan, { video: "v.mp4", music: "m.mp3", out: "o.mp4" });
+  const i = args.indexOf("m.mp3");
+  assert.deepEqual(args.slice(i - 5, i + 1), ["-stream_loop", "-1", "-t", "20", "-i", "m.mp3"]);
+});
