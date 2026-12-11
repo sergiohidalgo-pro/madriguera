@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Madriguera · proyector</title>
+<title>Madriguera · sala de clases</title>
 <style>
   :root{--bg:#0b0b14;--card:#161629;--ink:#f5f3ff;--muted:#b4b2d3;--accent:#8b5cf6;--accent2:#22d3ee;--ok:#5eead4;--line:#3a3866}
   *{box-sizing:border-box}
@@ -47,15 +47,15 @@
 <div class="stage">
   <section class="left">
     <h1>🐇 <span>Madriguera</span></h1>
-    <p class="lead">Escanea y manda tu tema absurdo</p>
-    <div class="qr"><img alt="QR para abrir Madriguera" src="https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=https://madriguera-sh.vercel.app"></div>
+    <p class="lead" id="lead">Escanea y pide la lección de hoy</p>
+    <div class="qr"><img id="qr" alt="QR para abrir Madriguera"></div>
     <div class="url">madriguera-sh.vercel.app</div>
-    <p class="counter"><b id="n">0</b>lecciones cavadas en vivo</p>
+    <p class="counter"><b id="n">0</b>lecciones de la clase</p>
   </section>
   <section class="right">
     <div class="frame">
       <span class="live">EN VIVO</span>
-      <div class="empty" id="empty">🐇 Esperando la primera lección…</div>
+      <div class="empty" id="empty">🐇 Esperando la primera lección de la clase…</div>
       <iframe id="fframe" title="Última lección" hidden></iframe>
     </div>
     <div id="strip" aria-live="polite"></div>
@@ -63,6 +63,17 @@
 </div>
 
 <script type="module">
+// Classroom mode. Optional ?l=<course>&a=<subject> keeps only that class's lessons on screen.
+import { level as findLevel, subject as findSubject, badge } from "/engine/catalog.js";
+const q = new URLSearchParams(location.search);
+const onlyLevel = findLevel(q.get("l"))?.slug || "", onlySubject = findSubject(q.get("a"))?.slug || "";
+const inClass = (l) => (!onlyLevel || l.level === onlyLevel) && (!onlySubject || l.subject === onlySubject);
+// The QR opens the form with this class's course and subject, so scanned lessons land on this screen.
+const home = new URL("https://madriguera-sh.vercel.app/");
+if (onlyLevel) home.searchParams.set("l", onlyLevel);
+if (onlySubject) home.searchParams.set("a", onlySubject);
+document.getElementById("qr").src = "https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=" + encodeURIComponent(home.href);
+if (onlyLevel || onlySubject) document.getElementById("lead").textContent = `Escanea y pide la lección de ${badge(onlyLevel, onlySubject) || "hoy"}`;
 const strip = document.getElementById("strip");
 const nEl = document.getElementById("n");
 const frame = document.getElementById("fframe");
@@ -70,11 +81,11 @@ const lessons = new Map();   // id -> lesson (never contains status=error)
 const fresh = new Set();     // ids that just became ready, to animate once
 let currentId = null, lastSwitch = 0, switchTimer = null, lastCount = 0;
 
-const label = { pending: "cavando…", ready: "▶ lista" };
+const label = { pending: "creando…", ready: "▶ lista" };
 
 function upsert(l) {
   if (!l || !l.id) return;
-  if (l.status === "error") { lessons.delete(l.id); return; }
+  if (l.status === "error" || !inClass(l)) { lessons.delete(l.id); return; }
   const prev = lessons.get(l.id);
   if (l.status === "ready" && prev && prev.status !== "ready") fresh.add(l.id);
   if (l.status === "ready" && !prev && started) fresh.add(l.id);
@@ -95,7 +106,7 @@ function renderStrip() {
     el.className = "card " + l.status + (l.id === currentId ? " current" : "") + (fresh.has(l.id) ? " fresh" : "");
     const t = document.createElement("div"); t.className = "t";
     // Safety: topic text only once the lesson is ready.
-    t.textContent = l.status === "ready" ? l.topic : "🐇 Alguien está cavando…";
+    t.textContent = l.status === "ready" ? l.topic : "🐇 Alguien está creando una lección…";
     const s = document.createElement("div"); s.className = "s";
     s.textContent = (l.mode === "completa" ? "🎨 " : "⚡ ") + (label[l.status] || l.status);
     el.append(t, s);
@@ -128,7 +139,7 @@ const rest = (path) =>
   fetch(`${cfg.url}/rest/v1/${path}`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` } }).then((r) => r.json());
 
 try {
-  const data = await rest("lessons?select=id,topic,status,mode,style,created_at&order=created_at.desc&limit=40");
+  const data = await rest(`lessons?select=id,topic,status,mode,style,level,subject,created_at&order=created_at.desc&limit=40${onlyLevel ? `&level=eq.${onlyLevel}` : ""}${onlySubject ? `&subject=eq.${onlySubject}` : ""}`);
   (Array.isArray(data) ? data : []).forEach(upsert);
 } catch {}
 started = true;

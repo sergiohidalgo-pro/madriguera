@@ -1,6 +1,7 @@
 // /l/:id — shareable page for one lesson, with link-preview tags for WhatsApp and X.
 import { plan as timeline } from "../engine/timeline.js";
 import { playerDoc, controlsHtml, controlsCss, controllerScript } from "./_lib/player-page.js";
+import { TONES, badge } from "../engine/catalog.js";
 
 const escape = (s = "") =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -10,14 +11,15 @@ export default async function handler(req, res) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).send("No existe");
 
   const r = await fetch(
-    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio`,
+    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio,level,subject`,
     { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}` } },
   );
   const lesson = (await r.json())[0];
   if (!lesson) return res.status(404).send("No existe");
 
   const title = `${lesson.topic} · Madriguera`;
-  const desc = "Un tema absurdo convertido en micro-lección animada en segundos. Haz la tuya.";
+  const desc = "Una micro-lección animada con voz, a la medida de tu curso. Haz la tuya en Madriguera.";
+  const tag = badge(lesson.level, lesson.subject);
   const pending = lesson.status !== "ready" && lesson.status !== "error";
   const mode = lesson.mode === "rapida" ? "rapida" : "completa";
   // All narration plays from this top-level page: iOS Safari and installed PWAs block audio started
@@ -46,33 +48,29 @@ export default async function handler(req, res) {
           !embed && ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : v2 ? "▶ Ver lección" : "▶ Ver con voz 🔊"}</button>` : ""
         }</div>${v2 && !embed ? controlsHtml(plan.total) : ""}`
       : lesson.status === "error"
-        ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p><p><a href="/" style="color:#c4b5fd">🐇 Cava otro tema</a></p></div>`
+        ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p><p><a href="/" style="color:#c4b5fd">🐇 Prueba con otro tema</a></p></div>`
         : `<div class="wait pending"><div class="rabbit">🐇</div>
 <h1 class="topic">${escape(lesson.topic)}</h1>
 <div class="track" role="progressbar" aria-label="Progreso de la lección"><div id="fill"></div></div>
-<p id="stage" class="stage">Leyendo tu tema absurdo…</p>
+<p id="stage" class="stage">Leyendo tu tema…</p>
 <p id="fact" class="fact"></p>
 <p class="share-hint">Mientras tanto, comparte el link: la lección aparecerá aquí sola.</p></div>`;
 
   const MUSIC_URL = `${process.env.SUPABASE_URL}/storage/v1/object/public/voces/music/${["pirata", "trailer", "nino"].includes(lesson.style) ? lesson.style : "normal"}.mp3`;
   const next = Array.isArray(lesson.next) ? lesson.next.slice(0, 3) : [];
-  const STYLES = [
-    ["normal", "🎬 Documental"],
-    ["pirata", "🏴‍☠️ Pirata"],
-    ["trailer", "🎞️ Trailer"],
-    ["nino", "🧸 Niño de 5"],
-  ];
-  const cur = STYLES.some(([k]) => k === lesson.style) ? lesson.style : "normal";
-  const remix = STYLES.filter(([k]) => k !== cur)
-    .map(([k, label]) => `<a href="/?go=1&t=${encodeURIComponent(lesson.topic)}&s=${k}">${escape(label)}</a>`)
+  // Links back to the form keep this lesson's course and subject.
+  const ctx = `${lesson.level ? `&l=${encodeURIComponent(lesson.level)}` : ""}${lesson.subject ? `&a=${encodeURIComponent(lesson.subject)}` : ""}`;
+  const cur = TONES.some((t) => t.slug === lesson.style) ? lesson.style : "normal";
+  const remix = TONES.filter((t) => t.slug !== cur)
+    .map((t) => `<a href="/?go=1&t=${encodeURIComponent(lesson.topic)}&s=${t.slug}${ctx}">${escape(t.label)}</a>`)
     .join("");
   const hole = `<div class="hole">${
     next.length
-      ? `<span>🕳️ Sigue cavando:</span>${next
-          .map((t) => `<a href="/?go=1&t=${encodeURIComponent(t)}">${escape(t)}</a>`)
+      ? `<span>🕳️ Sigue aprendiendo:</span>${next
+          .map((t) => `<a href="/?go=1&t=${encodeURIComponent(t)}${ctx}">${escape(t)}</a>`)
           .join("")}`
       : ""
-  }<span>🔁 Otra versión:</span>${remix}</div>`;
+  }<span>🔁 Otro tono:</span>${remix}</div>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", lesson.status === "ready" ? "public, max-age=60" : "no-store");
@@ -103,7 +101,7 @@ export default async function handler(req, res) {
   .hole a{background:#1d1b3a;border:1px solid #7c3aed;color:#f5f3ff;border-radius:999px;padding:8px 14px;text-decoration:none;font-size:.95rem}
   .hole a:hover{background:#7c3aed}
   .bar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px}
-  .bar .mode{font-size:.85rem;color:#a5a3c4;border:1px solid #2a2850;border-radius:999px;padding:4px 10px}
+  .bar .mode{font-size:.85rem;color:#a5a3c4;border:1px solid #2a2850;border-radius:999px;padding:4px 10px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bar a{color:#c4b5fd;text-decoration:none;font-weight:600}
   .bar button{background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
   .wait{height:calc(100% - var(--bar,56px));display:grid;place-content:center;text-align:center;font-size:1.3rem}
@@ -118,12 +116,12 @@ export default async function handler(req, res) {
   @keyframes dig{to{transform:translateY(12px) rotate(-8deg)}}${v2 ? controlsCss : ""}
 </style></head>
 <body${embed ? ' class="embed"' : ""}>
-${embed ? "" : `<div class="bar"><a href="/">🐇 Madriguera</a><span class="mode">${mode === "rapida" ? "⚡ Versión rápida" : "🎨 Versión completa"}</span><button id="share">Compartir</button></div>`}
+${embed ? "" : `<div class="bar"><a href="/">🐇 Madriguera</a><span class="mode">${tag ? `${escape(tag)} · ` : ""}${mode === "rapida" ? "⚡ Rápida" : "🎨 Completa"}</span><button id="share">Compartir</button></div>`}
 ${body}
 ${embed ? "" : hole}
 ${embed ? "" : `<script>
 document.getElementById("share").onclick = async () => {
-  const data = { title: ${JSON.stringify(title)}, text: "Mira esta lección absurda 🐇", url: location.href };
+  const data = { title: ${JSON.stringify(title)}, text: "Mira esta micro-lección 🐇", url: location.href };
   if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
   else { await navigator.clipboard.writeText(location.href); document.getElementById("share").textContent = "¡Link copiado!"; }
 };
@@ -199,7 +197,7 @@ ${pending ? `<script>
   const KEY = ${JSON.stringify(process.env.SUPABASE_ANON_KEY || "").replace(/</g, "\\u003c")};
   const ID = ${JSON.stringify(id)};
   const TOTAL = ${JSON.stringify(mode === "rapida" ? 25 : 70)} * 1000;
-  const STAGES = ["Leyendo tu tema absurdo…", "Buscando datos (casi) reales…", "Dibujando a los personajes…", "Ensayando la voz…", "Puliendo los subtítulos…"];
+  const STAGES = ["Leyendo tu tema…", "Armando la explicación…", "Revisando los datos…", "Dibujando las escenas…", "Preparando la pregunta…", "Ensayando la voz…"];
   const FACTS = [
     "Los dientes de los conejos nunca dejan de crecer.",
     "Un conejo puede ver casi 360° a su alrededor.",
