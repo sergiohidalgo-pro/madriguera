@@ -194,13 +194,13 @@ const data = await rest("lessons?select=id,topic,status,mode,created_at&order=cr
 (Array.isArray(data) ? data : []).forEach(render);
 
 async function showFeatured() {
-  const [last] = await rest("lessons?select=id,topic,html&status=eq.ready&order=created_at.desc&limit=1");
+  const [last] = await rest("lessons?select=id,topic&status=eq.ready&order=created_at.desc&limit=1");
   if (!last) return;
   document.getElementById("featured").hidden = false;
   document.getElementById("ftitle").textContent = last.topic;
   document.getElementById("flink").href = "/l/" + last.id;
   const frame = document.getElementById("fframe");
-  if (frame.dataset.id !== last.id) { frame.dataset.id = last.id; frame.srcdoc = last.html; }
+  if (frame.dataset.id !== last.id) { frame.dataset.id = last.id; frame.src = "/l/" + last.id + "?embed=1"; }
 }
 showFeatured();
 

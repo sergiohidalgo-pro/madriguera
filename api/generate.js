@@ -1,16 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { supabase } from "./_lib/supabase.js";
 import { claudeCost, voiceCost } from "./_lib/cost.js";
+import { STYLES, writeLesson } from "../engine/script.js";
+import { voices, ttsModelFor } from "../engine/voices.js";
+import { voiceLines } from "../engine/validate.js";
 
 const client = new Anthropic();
 const MODEL = process.env.LESSON_MODEL || "claude-opus-5-5";
-
-const STYLES = {
-  normal: "un documental entusiasta, curioso y divertido",
-  pirata: "un capitán pirata que narra con jerga de mar (¡arrr!)",
-  trailer: "un trailer épico de Hollywood, con voz grave y frases dramáticas",
-  nino: "una explicación para un niño de 5 años, tierna y muy simple",
-};
+// v2 = lesson as data drawn by player/player.js. Off until production can show v2 lessons.
+const ENGINE = process.env.LESSON_ENGINE === "v2" ? "v2" : "v1";
 
 const SYSTEM = `Eres el motor de Madriguera: conviertes cualquier tema, por absurdo que sea, en una micro-lección animada de unos 45 segundos que se ve como un corto de animación, no como diapositivas.
 
@@ -116,78 +114,11 @@ function extractHtml(text) {
   return text.slice(start, end + "</html>".length);
 }
 
-// Full mode: a real ElevenLabs voice per scene, stored in Supabase Storage (bucket "voces").
-// George (documentary), Clyde (gravelly pirate), Brian (deep trailer narrator), Gigi (kid).
-const VOICES = { normal: "JBFqnCBsd6RMkjVDRZzb", pirata: "2EiwWnXFnvU5JabPnv8n", trailer: "nPczCjzI2devNBz1zQrb", nino: "jBpfuIE2acCO8z3wKNLl" };
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 // The narration lines of a lesson, as they are spoken (no *highlight* marks).
 const sayLines = (html) =>
   [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
-const ttsModelFor = (fast) => (fast ? "eleven_flash_v2_5" : "eleven_multilingual_v2");
-
-async function voices(id, html, style, fast) {
-  // Fast mode: lighter model and a 32 kbps mp3 so phones on weak networks download little.
-  const fmt = fast ? "mp3_22050_32" : "mp3_44100_64";
-  const ttsModel = ttsModelFor(fast);
-  const lines = sayLines(html);
-  if (!lines.length) return null;
-  // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
-  const say = async (text) => {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const r = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=${fmt}`,
-        {
-          method: "POST",
-          headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ text, model_id: ttsModel }),
-        },
-      );
-      if (r.status !== 429) return r;
-      await new Promise((ok) => setTimeout(ok, Math.min(3000, 600 * (attempt + 1)) + Math.random() * 400));
-    }
-    throw new Error("elevenlabs busy");
-  };
-  const pool = async (items, n, fn) => {
-    const out = new Array(items.length);
-    let next = 0;
-    await Promise.all(
-      Array.from({ length: n }, async () => {
-        while (next < items.length) {
-          const i = next++;
-          out[i] = await fn(items[i], i);
-        }
-      }),
-    );
-    return out;
-  };
-  try {
-    return await pool(
-      lines,
-      2,
-      async (text, i) => {
-        const tts = await say(text);
-        if (!tts.ok) throw new Error(`elevenlabs ${tts.status}`);
-        const path = `voces/${id}/${i}.mp3`;
-        const up = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
-          method: "POST",
-          headers: {
-            apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-            "Content-Type": "audio/mpeg",
-            "x-upsert": "true",
-          },
-          body: Buffer.from(await tts.arrayBuffer()),
-        });
-        if (!up.ok) throw new Error(`storage ${up.status}`);
-        return { text, url: `${process.env.SUPABASE_URL}/storage/v1/object/public/${path}` };
-      },
-    );
-  } catch (err) {
-    console.error("voices failed", id, err?.message);
-    return null;
-  }
-}
 
 // Rabbit hole: three even more absurd follow-up topics, generated in parallel with the lesson.
 async function nextTopics(topic, model) {
@@ -225,70 +156,86 @@ export default async function handler(req, res) {
 
   const fast = lesson.mode === "rapida";
   const model = fast ? "claude-haiku-5-5" : MODEL;
-  const nextPromise = nextTopics(lesson.topic, model);
-  try {
-    const params = {
-      model,
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      system: SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content:
-            `Tema: ${lesson.topic}\nEstilo de narración: ${STYLES[lesson.style] || STYLES.normal}` +
-            (fast ? "\nModo rápido: solo 3 escenas más la final, y el HTML completo en menos de 9.000 caracteres." : "") +
-            "\nSi el tema es de odio, sexual, violento contra alguien o apunta a una persona privada real, no hagas la lección: responde solo la palabra NO.",
-        },
-      ],
-    };
-    // Haiku has no server-side refusal fallback; Opus gets the default fallback routing.
-    const message = fast
-      ? await client.messages.create(params)
-      : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
-
-    if (message.stop_reason === "refusal") throw new Error("refusal");
-    const text = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    const html = extractHtml(text);
-    if (!html) throw new Error(`no html (stop_reason ${message.stop_reason})`);
-
-    const next = await nextPromise;
-    const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style, fast) : null;
-    await supabase(`lessons?id=eq.${id}`, {
+  const patch = (body) =>
+    supabase(`lessons?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(body) });
+  // Real cost replaces the estimate charged when the lesson was queued. Voice characters are
+  // counted whenever ElevenLabs was called, since a failed batch may still have been billed.
+  const logCost = ({ used, inTok, outTok, chars, cost }) =>
+    supabase(`generation_log?lesson_id=eq.${id}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ html, status: "ready", next: next.topics, audio }),
-    });
-
-    // Real cost replaces the estimate charged when the lesson was queued. Voice characters are
-    // counted whenever ElevenLabs was called, since a failed batch may still have been billed.
-    const inTok = (message.usage?.input_tokens || 0) + (next.usage?.input_tokens || 0);
-    const outTok = (message.usage?.output_tokens || 0) + (next.usage?.output_tokens || 0);
-    const chars = process.env.ELEVENLABS_API_KEY ? sayLines(html).join("").length : 0;
-    const cost =
-      claudeCost(message.model, message.usage?.input_tokens, message.usage?.output_tokens) +
-      claudeCost(model, next.usage?.input_tokens, next.usage?.output_tokens) +
-      voiceCost(ttsModelFor(fast), chars);
-    await supabase(`generation_log?lesson_id=eq.${id}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        model: message.model,
-        input_tokens: inTok,
-        output_tokens: outTok,
-        voice_chars: chars,
-        cost_usd: Number(cost.toFixed(5)),
-        estimated: false,
-      }),
+      body: JSON.stringify({ model: used, input_tokens: inTok, output_tokens: outTok, voice_chars: chars, cost_usd: Number(cost.toFixed(5)), estimated: false }),
     }).catch((err) => console.error("cost log failed", id, err?.message));
+
+  try {
+    const spent = ENGINE === "v2" ? await generateV2(id, lesson, fast, model, patch) : await generateV1(id, lesson, fast, model, patch);
+    await logCost(spent);
     return res.status(200).json({ status: "ready" });
   } catch (err) {
     console.error("generate failed", id, err?.message);
-    await supabase(`lessons?id=eq.${id}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "error" }),
-    }).catch(() => {});
+    // A refused or malformed reply was still billed: log what it cost.
+    if (err?.usage) await logCost({ used: err.model || model, inTok: err.usage.input_tokens || 0, outTok: err.usage.output_tokens || 0, chars: 0, cost: claudeCost(err.model || model, err.usage.input_tokens, err.usage.output_tokens) });
+    await patch({ status: "error" }).catch(() => {});
     return res.status(500).json({ status: "error" });
   }
+}
+
+async function generateV2(id, lesson, fast, model, patch) {
+  const { lesson: data, next, usage, model: used } = await writeLesson(client, { topic: lesson.topic, style: lesson.style, mode: lesson.mode, model });
+  const lines = voiceLines(data);
+  const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, lines, lesson.style, fast) : null;
+  await patch({ data, status: "ready", next, audio });
+  const chars = process.env.ELEVENLABS_API_KEY ? lines.join("").length : 0;
+  return {
+    used,
+    inTok: usage?.input_tokens || 0,
+    outTok: usage?.output_tokens || 0,
+    chars,
+    cost: claudeCost(used, usage?.input_tokens, usage?.output_tokens) + voiceCost(ttsModelFor(fast), chars),
+  };
+}
+
+async function generateV1(id, lesson, fast, model, patch) {
+  const nextPromise = nextTopics(lesson.topic, model);
+  const params = {
+    model,
+    max_tokens: 16000,
+    output_config: { effort: "low" },
+    system: SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content:
+          `Tema: ${lesson.topic}\nEstilo de narración: ${STYLES[lesson.style] || STYLES.normal}` +
+          (fast ? "\nModo rápido: solo 3 escenas más la final, y el HTML completo en menos de 9.000 caracteres." : "") +
+          "\nSi el tema es de odio, sexual, violento contra alguien o apunta a una persona privada real, no hagas la lección: responde solo la palabra NO.",
+      },
+    ],
+  };
+  // Haiku has no server-side refusal fallback; Opus gets the default fallback routing.
+  const message = fast
+    ? await client.messages.create(params)
+    : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+
+  if (message.stop_reason === "refusal") throw new Error("refusal");
+  const text = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const html = extractHtml(text);
+  if (!html) throw new Error(`no html (stop_reason ${message.stop_reason})`);
+
+  const next = await nextPromise;
+  const lines = sayLines(html);
+  const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, lines, lesson.style, fast) : null;
+  await patch({ html, status: "ready", next: next.topics, audio });
+
+  const chars = process.env.ELEVENLABS_API_KEY ? lines.join("").length : 0;
+  return {
+    used: message.model,
+    inTok: (message.usage?.input_tokens || 0) + (next.usage?.input_tokens || 0),
+    outTok: (message.usage?.output_tokens || 0) + (next.usage?.output_tokens || 0),
+    chars,
+    cost:
+      claudeCost(message.model, message.usage?.input_tokens, message.usage?.output_tokens) +
+      claudeCost(model, next.usage?.input_tokens, next.usage?.output_tokens) +
+      voiceCost(ttsModelFor(fast), chars),
+  };
 }

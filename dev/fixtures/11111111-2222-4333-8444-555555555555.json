@@ -1,0 +1,51 @@
+{
+  "topic": "¿Por qué la Luna cambia de forma?",
+  "style": "normal",
+  "mode": "rapida",
+  "status": "ready",
+  "html": null,
+  "next": ["¿Por qué la Luna no se cae?", "¿Qué pasaría sin Luna?", "¿Los eclipses avisan?"],
+  "audio": [
+    { "text": "¿Te has fijado que la Luna cambia de forma cada noche? ¿Se derrite o qué?", "url": "https://ibquhyiofnctbgmazgpd.supabase.co/storage/v1/object/public/voces/54b623e2-dc16-4c4c-843e-c29d94dad833/0.mp3", "dur": 4.706 },
+    { "text": "Nada se encoge. El Sol ilumina siempre una mitad, y la vemos desde distintos ángulos.", "url": "https://ibquhyiofnctbgmazgpd.supabase.co/storage/v1/object/public/voces/54b623e2-dc16-4c4c-843e-c29d94dad833/1.mp3", "dur": 6.117 },
+    { "text": "Un ciclo completo dura unos 29,5 días, casi un mes entero de fases lunares.", "url": "https://ibquhyiofnctbgmazgpd.supabase.co/storage/v1/object/public/voces/54b623e2-dc16-4c4c-843e-c29d94dad833/2.mp3", "dur": 5.934 },
+    { "text": "Tres datos curiosos para presumir mañana. Hecho en Madriguera.", "url": "https://ibquhyiofnctbgmazgpd.supabase.co/storage/v1/object/public/voces/54b623e2-dc16-4c4c-843e-c29d94dad833/3.mp3", "dur": 4.706 }
+  ],
+  "data": {
+    "v": 2,
+    "lang": "es",
+    "style": "normal",
+    "title": "¿Por qué la Luna cambia de forma?",
+    "hook": "Spoiler: no cambia. Tú la miras distinto.",
+    "accent": "#fbbf24",
+    "intro_svg": "<svg viewBox='0 0 400 400'><g class='float'><circle cx='200' cy='190' r='120' fill='#fde68a' stroke='#1e1b4b' stroke-width='8'/><circle cx='150' cy='140' r='18' fill='#fcd34d'/><circle cx='250' cy='250' r='26' fill='#fcd34d'/><circle cx='260' cy='130' r='12' fill='#fcd34d'/><g class='blink'><circle cx='165' cy='185' r='12' fill='#1e1b4b'/><circle cx='235' cy='185' r='12' fill='#1e1b4b'/></g><path d='M165 230 q35 30 70 0' fill='none' stroke='#1e1b4b' stroke-width='8' stroke-linecap='round'/></g><g transform='translate(60 70)'><text class='pulse' font-size='40' fill='#fff'>✦</text></g><g transform='translate(320 330)'><text class='pulse' font-size='30' fill='#fff' style='animation-delay:.6s'>✦</text></g></svg>",
+    "scenes": [
+      {
+        "say": "¿Te has fijado que la *Luna* cambia de forma cada noche? ¿Se derrite o qué?",
+        "svg": "<svg viewBox='0 0 400 400'><path d='M0 330 q100 -40 200 -10 t200 0 v80 h-400z' fill='#1e1b4b'/><g transform='translate(90 70)'><g class='bob'><path d='M110 0 a110 110 0 1 0 0 220 a80 110 0 1 1 0 -220z' fill='#fde68a' stroke='#1e1b4b' stroke-width='7'/><g class='blink'><circle cx='40' cy='95' r='9' fill='#1e1b4b'/></g><path d='M30 140 q15 -12 30 0' fill='none' stroke='#1e1b4b' stroke-width='6' stroke-linecap='round'/></g></g><g transform='translate(250 230)'><g class='wiggle'><ellipse cx='40' cy='60' rx='42' ry='34' fill='#334155' stroke='#0f172a' stroke-width='6'/><circle cx='40' cy='18' r='28' fill='#334155' stroke='#0f172a' stroke-width='6'/><path d='M18 0 l6 -22 l12 16z M62 0 l-6 -22 l-12 16z' fill='#334155' stroke='#0f172a' stroke-width='5'/><circle cx='30' cy='14' r='5' fill='#fde68a'/><circle cx='50' cy='14' r='5' fill='#fde68a'/></g></g><g transform='translate(300 180)'><text class='float' font-size='46' fill='#fff'>?</text></g><g transform='translate(330 140)'><text class='float' font-size='34' fill='#fff' style='animation-delay:.5s'>?</text></g></svg>",
+        "sky": ["#0f172a", "#312e81"],
+        "deco": "✨"
+      },
+      {
+        "say": "Nada se encoge. El *Sol* ilumina siempre una mitad, y la vemos desde distintos ángulos.",
+        "svg": "<svg viewBox='0 0 400 400'><g transform='translate(20 140)'><g class='spin'><g stroke='#f59e0b' stroke-width='10' stroke-linecap='round'><path d='M60 -10 v-26 M60 130 v26 M-10 60 h-26 M130 60 h26 M10 10 l-18 -18 M110 110 l18 18 M110 10 l18 -18 M10 110 l-18 18'/></g></g><circle class='pulse' cx='60' cy='60' r='56' fill='#fbbf24' stroke='#92400e' stroke-width='6'/></g><g fill='none' stroke='#94a3b8' stroke-width='3' stroke-dasharray='8 10'><ellipse cx='280' cy='210' rx='100' ry='60'/></g><g transform='translate(250 180)'><circle cx='30' cy='30' r='30' fill='#22d3ee' stroke='#0c4a6e' stroke-width='5'/><path d='M14 22 q10 -8 20 0 q6 10 -4 16z' fill='#22c55e'/></g><g transform='translate(340 120)'><g class='drift'><circle cx='26' cy='26' r='26' fill='#475569' stroke='#0f172a' stroke-width='5'/><path d='M26 0 a26 26 0 0 0 0 52z' fill='#fde68a'/></g></g></svg>",
+        "sky": ["#1e3a8a", "#0f172a"],
+        "deco": "⭐"
+      },
+      {
+        "say": "Un ciclo completo dura unos *29,5 días*, casi un mes entero de fases lunares.",
+        "svg": "<svg viewBox='0 0 400 400'><g transform='translate(0 60)'><g fill='#fde68a' stroke='#1e1b4b' stroke-width='5'><g transform='translate(45 40)'><circle class='pop' cx='0' cy='0' r='26' fill='#475569'/></g><g transform='translate(115 40)'><g class='pop' style='animation-delay:.3s'><circle cx='0' cy='0' r='26' fill='#475569'/><path d='M0 -26 a26 26 0 0 1 0 52 a12 26 0 0 0 0 -52z'/></g></g><g transform='translate(185 40)'><g class='pop' style='animation-delay:.6s'><circle cx='0' cy='0' r='26' fill='#475569'/><path d='M0 -26 a26 26 0 0 1 0 52z'/></g></g><g transform='translate(255 40)'><g class='pop' style='animation-delay:.9s'><circle cx='0' cy='0' r='26'/><path d='M0 -26 a26 26 0 0 0 0 52 a12 26 0 0 1 0 -52z' fill='#475569'/></g></g><g transform='translate(325 40)'><circle class='pop' style='animation-delay:1.2s' cx='0' cy='0' r='26'/></g></g></g><g transform='translate(200 250)'><text class='pulse' x='0' y='0' font-size='120' font-weight='900' text-anchor='middle' fill='#fbbf24' stroke='#1e1b4b' stroke-width='6' paint-order='stroke'>29,5</text></g><g transform='translate(200 320)'><text class='bob' x='0' y='0' font-size='40' font-weight='800' text-anchor='middle' fill='#fff'>días</text></g></svg>",
+        "sky": ["#312e81", "#4c1d95"],
+        "deco": "🌙"
+      }
+    ],
+    "final": {
+      "say": "Tres datos curiosos para presumir mañana. Hecho en *Madriguera*.",
+      "facts": [
+        "La Luna se aleja de la Tierra unos 3,8 cm cada año.",
+        "Desde la Tierra siempre vemos la misma cara de la Luna.",
+        "La luz de la Luna tarda poco más de un segundo en llegar a nosotros."
+      ]
+    }
+  }
+}
