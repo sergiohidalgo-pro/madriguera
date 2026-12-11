@@ -38,7 +38,7 @@ export default async function handler(req, res) {
           !embed && ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : "▶ Ver con voz 🔊"}</button>` : ""
         }</div>`
       : lesson.status === "error"
-        ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p></div>`
+        ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p><p><a href="/" style="color:#c4b5fd">🐇 Cava otro tema</a></p></div>`
         : `<div class="wait pending"><div class="rabbit">🐇</div>
 <h1 class="topic">${escape(lesson.topic)}</h1>
 <div class="track" role="progressbar" aria-label="Progreso de la lección"><div id="fill"></div></div>
