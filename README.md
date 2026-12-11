@@ -1,12 +1,12 @@
 # 🐇 Madriguera
 
-Escribe una tontera y en menos de un minuto tienes un mini documental animado, con voz y link propio para mandárselo a tus amigos.
+Escribe un tema y en menos de un minuto tienes una micro-lección animada, con voz y link propio para compartir.
 
-**En vivo:** https://madriguera-sh.vercel.app
+Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de lecciones sobre temas absurdos. Ahora va camino a ser una **plataforma educativa abierta**: lecciones por curso o edad, exportables a video y publicables en redes, con un motor open source que cualquiera puede correr con sus propias cuentas.
+
+**En vivo:** https://madriguera-sh.vercel.app · modo proyector: https://madriguera-sh.vercel.app/proyector.html
 
 ![Madriguera: pantalla de inicio](docs/home.png)
-
-Modo proyector (QR + muro en vivo): https://madriguera-sh.vercel.app/proyector.html
 
 ## Capturas
 
@@ -14,34 +14,63 @@ Modo proyector (QR + muro en vivo): https://madriguera-sh.vercel.app/proyector.h
 
 ![Lección animada](docs/leccion.png)
 
-## Por qué es cool
+## Qué hace hoy
 
-- Cualquier tema absurdo ("la vida emocional de una palta") se vuelve una lección animada de 5 escenas, con subtítulos, narración y tres datos curiosos al final.
+- Cualquier tema se vuelve una lección animada de 5 escenas, con subtítulos, narración y tres datos curiosos al final.
 - Cuatro estilos de narración: documental, pirata, trailer de Hollywood o para un niño de 5.
-- Cada lección tiene su link `/l/<id>` con vista previa (OG tags) para WhatsApp y X.
-- Un muro en vivo donde toda la sala ve aparecer los temas que manda por QR.
-- Madriguera de conejo: cada lección sugiere 3 temas todavía más absurdos para seguir cavando.
+- Dos velocidades: ⚡ Rápida (Haiku, ~25 s, liviana para el celular) y 🎨 Completa (Opus, ~1 min, más rica).
+- Cada lección tiene su link `/l/<id>` con vista previa para WhatsApp y X.
+- Un muro en vivo donde la sala ve aparecer las lecciones, y cada lección sugiere 3 temas para seguir cavando.
+- Cuota diaria por visitante y un presupuesto de gasto diario, para que la versión pública no se coma la cuenta.
 
-## Cómo usarlo
+## Hoja de ruta
 
-1. Escanea el QR o entra al link y escribe un tema absurdo.
-2. Elige modo y estilo: ⚡ Rápida (Haiku, ~25 s, liviana, ideal para el celular) o 🎨 Completa (Opus, ~1 min, más rica y con voz real).
-3. Mira tu lección, compártela o sigue la madriguera con uno de los 3 temas sugeridos.
+| Versión | Qué trae |
+|---|---|
+| v0.2 | Publicable: cuota y presupuesto diario, licencia MIT |
+| v0.3 | Motor v2: la lección como datos y un reproductor con el audio como reloj |
+| v0.4 | Educativa: curso o edad, asignatura y estructura pedagógica |
+| v0.5 | Exportar a MP4 vertical para redes |
+| v0.6 | Motor abierto: CLI y API, corre en tu equipo con tus cuentas |
+| v0.7 | Cuentas y niveles: gratis, con tu propia cuenta o pagado |
+| v0.8 | Rutinas: videos diarios de lo que necesitas reforzar |
+| v0.9 | Publicación programada en Instagram, TikTok y YouTube Shorts |
+| v1.0 | Motores de video de punta y packs de créditos |
 
-## Cómo usa Supabase
+## Cómo funciona
 
-- **Postgres + RLS:** tabla `lessons` (tema, estilo, modo, estado `pending` / `ready` / `error`, HTML, audio y temas siguientes). Cualquiera lee e inserta un tema `pending` sin HTML; nadie edita ni borra desde el cliente. Solo el servidor, con la service role, completa la lección.
-- **Realtime:** el muro usa `postgres_changes` sobre `lessons`. Las tarjetas aparecen como "cavando…" y pasan a "lista" sin recargar.
-- **Storage:** bucket público `voces` con un mp3 por escena para las lecciones del modo Completa.
-- Migraciones en `supabase/migrations/`.
+- **Vercel:** HTML estático y funciones en `api/`, sin build.
+  - `api/lessons.js` revisa la cuota y crea la lección.
+  - `api/generate.js` le pide la lección a Claude, genera las voces y registra el costo real.
+  - `api/lesson.js` sirve la página `/l/<id>`.
+  - `api/ping.js` corre una vez al día para que Supabase no pause el proyecto.
+- **Claude:** Haiku (modo Rápida) y Opus (modo Completa) escriben la lección como HTML autocontenido con escenas SVG animadas.
+- **ElevenLabs:** voz real por estilo y música de fondo. Sin clave, la lección usa la voz del navegador.
+- **Supabase:**
+  - **Postgres + RLS:** tabla `lessons` legible por cualquiera, que solo el servidor escribe.
+  - **Registro privado:** `generation_log` guarda tokens, caracteres de voz y costo por lección, y la IP solo como hash con sal. Sin permisos para el cliente.
+  - **Realtime:** el muro escucha `postgres_changes` sobre `lessons`.
+  - **Storage:** bucket público `voces` con un mp3 por escena y la música por estilo.
+  - Migraciones en `supabase/migrations/`.
 
-## Stack
+## Correrlo en tu equipo
 
-- Funciones de Vercel (`api/generate.js`, `api/lesson.js`), sin build: HTML, CSS y JS a mano.
-- Claude Haiku (modo Rápida) y Opus (modo Completa) escriben la lección como HTML autocontenido con escenas SVG animadas.
-- ElevenLabs pone la voz real de cada estilo; el modo Rápida usa la voz del navegador.
-- Supabase para datos, tiempo real y archivos.
+1. Crea un proyecto en Supabase y aplica las migraciones: `supabase link --project-ref <ref>` y `supabase db push`.
+2. Crea un proyecto en Vercel apuntando a este repo y define estas variables:
 
----
+| Variable | Para qué |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Proyecto de Supabase |
+| `ANTHROPIC_API_KEY` | Clave de la API de Claude |
+| `ELEVENLABS_API_KEY` | Opcional: voces reales |
+| `LESSON_MODEL` | Opcional: modelo del modo Completa (por defecto `claude-opus-5-5`) |
+| `IP_SALT` | Texto aleatorio largo para el hash de las IP |
+| `DAILY_BUDGET_USD` | Tope de gasto en 24 h, Claude y voz juntos (por defecto 2) |
+| `QUOTA_IP_RAPIDA`, `QUOTA_IP_COMPLETA` | Lecciones por IP en 24 h (por defecto 5 y 1) |
 
-Esto es lo que construí hoy en el Supabase Builder Day Santiago, 10-dic-2026.
+3. En local: `vercel env pull .env.local` y `vercel dev`.
+4. Pruebas: `npm test`.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

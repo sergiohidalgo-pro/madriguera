@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { supabase } from "./_lib/supabase.js";
+import { claudeCost, voiceCost } from "./_lib/cost.js";
 
 const client = new Anthropic();
 const MODEL = process.env.LESSON_MODEL || "claude-opus-5-5";
@@ -107,20 +109,6 @@ DIRECCIÓN DE ARTE (lo más importante: tiene que verse WOW en un celular vertic
 
 PROHIBIDO (el documento corre en un iframe sandbox sin same-origin y sin red): recursos externos (fuentes, imágenes, scripts, @import, url(http...)), localStorage, sessionStorage, cookies, alert, fetch, formularios, enlaces, setInterval, autoplay de narración y cualquier otra llamada a speechSynthesis fuera del script dado.`;
 
-async function supabase(path, init = {}) {
-  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
-  if (!res.ok) throw new Error(`supabase ${res.status}: ${await res.text()}`);
-  return res;
-}
-
 function extractHtml(text) {
   const start = text.search(/<!DOCTYPE html|<html/i);
   const end = text.lastIndexOf("</html>");
@@ -133,11 +121,16 @@ function extractHtml(text) {
 const VOICES = { normal: "JBFqnCBsd6RMkjVDRZzb", pirata: "2EiwWnXFnvU5JabPnv8n", trailer: "nPczCjzI2devNBz1zQrb", nino: "jBpfuIE2acCO8z3wKNLl" };
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
+// The narration lines of a lesson, as they are spoken (no *highlight* marks).
+const sayLines = (html) =>
+  [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
+const ttsModelFor = (fast) => (fast ? "eleven_flash_v2_5" : "eleven_multilingual_v2");
+
 async function voices(id, html, style, fast) {
   // Fast mode: lighter model and a 32 kbps mp3 so phones on weak networks download little.
   const fmt = fast ? "mp3_22050_32" : "mp3_44100_64";
-  const ttsModel = fast ? "eleven_flash_v2_5" : "eleven_multilingual_v2";
-  const lines = [...html.matchAll(/data-say="([^"]*)"/g)].map((m) => decode(m[1]).split("*").join("").trim()).filter(Boolean);
+  const ttsModel = ttsModelFor(fast);
+  const lines = sayLines(html);
   if (!lines.length) return null;
   // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
   const say = async (text) => {
@@ -208,10 +201,15 @@ async function nextTopics(topic, model) {
       messages: [{ role: "user", content: topic }],
     });
     const text = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
-    return arr.filter((t) => typeof t === "string" && t.length >= 2).map((t) => t.slice(0, 80)).slice(0, 3);
+    const usage = message.usage;
+    try {
+      const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+      return { topics: arr.filter((t) => typeof t === "string" && t.length >= 2).map((t) => t.slice(0, 80)).slice(0, 3), usage };
+    } catch {
+      return { topics: null, usage };
+    }
   } catch {
-    return null;
+    return { topics: null, usage: null };
   }
 }
 
@@ -254,16 +252,35 @@ export default async function handler(req, res) {
     const html = extractHtml(text);
     if (!html) throw new Error(`no html (stop_reason ${message.stop_reason})`);
 
+    const next = await nextPromise;
+    const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style, fast) : null;
     await supabase(`lessons?id=eq.${id}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        html,
-        status: "ready",
-        next: await nextPromise,
-        audio: process.env.ELEVENLABS_API_KEY ? await voices(id, html, lesson.style, fast) : null,
-      }),
+      body: JSON.stringify({ html, status: "ready", next: next.topics, audio }),
     });
+
+    // Real cost replaces the estimate charged when the lesson was queued. Voice characters are
+    // counted whenever ElevenLabs was called, since a failed batch may still have been billed.
+    const inTok = (message.usage?.input_tokens || 0) + (next.usage?.input_tokens || 0);
+    const outTok = (message.usage?.output_tokens || 0) + (next.usage?.output_tokens || 0);
+    const chars = process.env.ELEVENLABS_API_KEY ? sayLines(html).join("").length : 0;
+    const cost =
+      claudeCost(message.model, message.usage?.input_tokens, message.usage?.output_tokens) +
+      claudeCost(model, next.usage?.input_tokens, next.usage?.output_tokens) +
+      voiceCost(ttsModelFor(fast), chars);
+    await supabase(`generation_log?lesson_id=eq.${id}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        model: message.model,
+        input_tokens: inTok,
+        output_tokens: outTok,
+        voice_chars: chars,
+        cost_usd: Number(cost.toFixed(5)),
+        estimated: false,
+      }),
+    }).catch((err) => console.error("cost log failed", id, err?.message));
     return res.status(200).json({ status: "ready" });
   } catch (err) {
     console.error("generate failed", id, err?.message);
