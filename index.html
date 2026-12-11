@@ -178,8 +178,10 @@ function render(l) {
     cards.set(l.id, el);
     wall.prepend(el);
   }
+  // Projected in a room: hide lost lessons and only show a topic once it was turned into a lesson.
+  if (l.status === "error") { el.remove(); cards.delete(l.id); document.getElementById("n").textContent = cards.size; return; }
   el.className = "card " + l.status;
-  el.querySelector(".t").textContent = l.topic;
+  el.querySelector(".t").textContent = l.status === "ready" ? l.topic : "🐇 Alguien está cavando un tema nuevo…";
   el.querySelector(".s").textContent = (l.mode === "completa" ? "🎨 completa · " : "⚡ rápida · ") + (label[l.status] || l.status);
   document.getElementById("n").textContent = cards.size;
 }
@@ -225,6 +227,7 @@ showHelp();
 const params = new URLSearchParams(location.search);
 if (params.get("t")) {
   document.getElementById("topic").value = params.get("t").slice(0, 140);
+  if (STYLE_HELP[params.get("s")]) { styleSel.value = params.get("s"); showHelp(); }
   if (params.get("go") === "1") setTimeout(() => document.getElementById("f").requestSubmit(), 300);
 }
 

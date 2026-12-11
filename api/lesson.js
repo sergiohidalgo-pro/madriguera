@@ -46,11 +46,23 @@ export default async function handler(req, res) {
 <p class="share-hint">Mientras tanto, comparte el link: la lección aparecerá aquí sola.</p></div>`;
 
   const next = Array.isArray(lesson.next) ? lesson.next.slice(0, 3) : [];
-  const hole = next.length
-    ? `<div class="hole"><span>🕳️ Sigue cavando:</span>${next
-        .map((t) => `<a href="/?go=1&t=${encodeURIComponent(t)}">${escape(t)}</a>`)
-        .join("")}</div>`
-    : "";
+  const STYLES = [
+    ["normal", "🎬 Documental"],
+    ["pirata", "🏴‍☠️ Pirata"],
+    ["trailer", "🎞️ Trailer"],
+    ["nino", "🧸 Niño de 5"],
+  ];
+  const cur = STYLES.some(([k]) => k === lesson.style) ? lesson.style : "normal";
+  const remix = STYLES.filter(([k]) => k !== cur)
+    .map(([k, label]) => `<a href="/?go=1&t=${encodeURIComponent(lesson.topic)}&s=${k}">${escape(label)}</a>`)
+    .join("");
+  const hole = `<div class="hole">${
+    next.length
+      ? `<span>🕳️ Sigue cavando:</span>${next
+          .map((t) => `<a href="/?go=1&t=${encodeURIComponent(t)}">${escape(t)}</a>`)
+          .join("")}`
+      : ""
+  }<span>🔁 Otra versión:</span>${remix}</div>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", lesson.status === "ready" ? "public, max-age=60" : "no-store");

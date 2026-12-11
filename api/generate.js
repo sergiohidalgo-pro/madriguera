@@ -239,7 +239,8 @@ export default async function handler(req, res) {
           role: "user",
           content:
             `Tema: ${lesson.topic}\nEstilo de narración: ${STYLES[lesson.style] || STYLES.normal}` +
-            (fast ? "\nModo rápido: solo 3 escenas más la final, y el HTML completo en menos de 9.000 caracteres." : ""),
+            (fast ? "\nModo rápido: solo 3 escenas más la final, y el HTML completo en menos de 9.000 caracteres." : "") +
+            "\nSi el tema es de odio, sexual, violento contra alguien o apunta a una persona privada real, no hagas la lección: responde solo la palabra NO.",
         },
       ],
     };
