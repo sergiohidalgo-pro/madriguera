@@ -156,3 +156,16 @@ test("a refusal, a cut-off reply or broken JSON fail and still carry the billed 
   const broken = fakeClient({ stop_reason: "end_turn", content: [{ type: "text", text: "no es json" }] });
   await assert.rejects(writeLesson(broken, { topic: "x", mode: "rapida", model: "m" }), (e) => /invalid json/.test(e.message) && e.usage.output_tokens === 200);
 });
+
+test("a full-frame background rect is dropped (the player paints the sky); smaller rects stay", () => {
+  const out = cleanSvg("<svg viewBox='0 0 400 400'><rect width='400' height='400' fill='#38bdf8'/><rect x='0' y='300' width='400' height='100' fill='#22c55e'/></svg>");
+  assert.doesNotMatch(out, /#38bdf8/);
+  assert.match(out, /#22c55e/);
+  assert.equal(cleanSvg("<svg viewBox='0 0 400 400'><rect x='20' width='400' height='400'/></svg>").includes("<rect"), true);
+});
+
+test("red inside a drawing becomes pink; other colors are untouched", () => {
+  const out = cleanSvg("<svg viewBox='0 0 400 400'><circle fill='#EF4444' stroke='#1e1b4b' r='9'/></svg>");
+  assert.match(out, /fill='#f472b6'/);
+  assert.match(out, /stroke='#1e1b4b'/);
+});
