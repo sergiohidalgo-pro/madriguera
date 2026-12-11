@@ -28,7 +28,7 @@ test("other visitors do not count against an IP", () => {
 });
 
 test("the daily budget stops everyone before it is exceeded", () => {
-  // USD 1.90 spent: a full lesson (est. 0.17) would pass USD 2, a fast one (0.02) would not.
+  // USD 1.90 spent: a full lesson (est. 0.19) would pass USD 2, a fast one (0.02) would not.
   const spent = [row("b", "completa", 1.9)];
   assert.equal(checkQuota(spent, "a", "completa", lim), "budget");
   assert.equal(checkQuota(spent, "a", "rapida", lim), null);

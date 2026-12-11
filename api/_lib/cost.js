@@ -7,8 +7,9 @@ const CLAUDE = {
 const VOICE = { eleven_flash_v2_5: 0.04, eleven_multilingual_v2: 0.08 };
 
 // Charged up front when a lesson is queued, then replaced by the real cost when it finishes.
-// Rough figures until generation_log has real ones: most of a fast lesson is its voice.
-export const ESTIMATE_USD = { rapida: 0.02, completa: 0.17 };
+// Measured on 2026-12-11 (generation_log): fast USD 0.014-0.015, about 70% of it voice;
+// full USD 0.183 (Opus 0.15 + voice 0.03). Rounded up so the queued charge never falls short.
+export const ESTIMATE_USD = { rapida: 0.02, completa: 0.19 };
 
 // Unknown models are priced as Opus, so a fallback never looks cheaper than it is.
 export function claudeCost(model, inputTokens = 0, outputTokens = 0) {
