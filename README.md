@@ -72,6 +72,16 @@ Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de le
 3. En local: `vercel env pull .env.local` y `vercel dev`.
 4. Pruebas: `npm test`.
 
+## Exportar una lección a video
+
+Convierte una lección v2 en un MP4 vertical de 1080×1920 a 30 cuadros por segundo, con la voz y la música. Necesita Node 22 o más nuevo, Google Chrome (o `CHROME_PATH`) y ffmpeg.
+
+```
+npm run export -- <id-de-la-lección> -o leccion.mp4
+```
+
+El id es el de la URL `/l/<id>`; también acepta un archivo JSON con `{ data, audio, style }`. El exportador usa el mismo reproductor que el navegador y lo posiciona cuadro a cuadro, así que el video se ve igual que la lección en pantalla. En un iMac, una lección de 51 s tarda unos 2 minutos.
+
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
