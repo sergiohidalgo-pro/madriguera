@@ -64,5 +64,12 @@ export async function writeLesson(client, { topic, style = "normal", mode = "com
   } catch {
     throw Object.assign(new Error(`invalid json (stop_reason ${message.stop_reason})`), { usage, model: message.model });
   }
-  return { lesson: normalize(reply, { mode, style }), next: nextTopics(reply.next), usage, model: message.model };
+  let lesson;
+  try {
+    lesson = normalize(reply, { mode, style });
+  } catch (err) {
+    // A declined topic or an unusable lesson was still billed.
+    throw Object.assign(err, { usage, model: message.model });
+  }
+  return { lesson, next: nextTopics(reply.next), usage, model: message.model };
 }

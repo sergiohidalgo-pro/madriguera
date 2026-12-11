@@ -150,7 +150,7 @@ test("a refusal, a cut-off reply or broken JSON fail and still carry the billed 
   const refused = fakeClient({ stop_reason: "refusal", content: [] });
   await assert.rejects(writeLesson(refused, { topic: "x", mode: "rapida", model: "m" }), (e) => e instanceof RefusedError && e.usage.output_tokens === 200);
   const declined = fakeClient(answer({ ...reply(3), refused: true }));
-  await assert.rejects(writeLesson(declined, { topic: "x", mode: "rapida", model: "m" }), RefusedError);
+  await assert.rejects(writeLesson(declined, { topic: "x", mode: "rapida", model: "m" }), (e) => e instanceof RefusedError && e.usage.output_tokens === 200 && e.model === "m");
   const cut = fakeClient({ stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] });
   await assert.rejects(writeLesson(cut, { topic: "x", mode: "rapida", model: "m" }), (e) => /max_tokens/.test(e.message) && e.usage.input_tokens === 100);
   const broken = fakeClient({ stop_reason: "end_turn", content: [{ type: "text", text: "no es json" }] });
