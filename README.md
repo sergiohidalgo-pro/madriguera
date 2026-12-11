@@ -4,6 +4,16 @@ Escribe una tontera y en menos de un minuto tienes un mini documental animado, c
 
 **En vivo:** https://madriguera-sh.vercel.app
 
+![Madriguera: pantalla de inicio](docs/home.png)
+
+Modo proyector (QR + muro en vivo): https://madriguera-sh.vercel.app/proyector.html
+
+## Capturas
+
+![Modo proyector](docs/proyector.png)
+
+![Lección animada](docs/leccion.png)
+
 ## Por qué es cool
 
 - Cualquier tema absurdo ("la vida emocional de una palta") se vuelve una lección animada de 5 escenas, con subtítulos, narración y tres datos curiosos al final.
