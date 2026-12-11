@@ -179,6 +179,13 @@
       a.currentTime = local;
       if (playing && local < end) a.play();
     });
+    // SVG's own <animate> tags keep a separate clock that getAnimations() does not see.
+    scenes[i].querySelectorAll("svg").forEach(function (svg) {
+      if (!svg.pauseAnimations || svg.ownerSVGElement) return;
+      svg.pauseAnimations();
+      svg.setCurrentTime(local / 1000);
+      if (playing) svg.unpauseAnimations();
+    });
     bar.style.transform = "scaleX(" + (t / plan.total).toFixed(4) + ")";
   }
 
