@@ -48,7 +48,7 @@
   <section class="left">
     <h1>🐇 <span>Madriguera</span></h1>
     <p class="lead" id="lead">Escanea y pide la lección de hoy</p>
-    <div class="qr"><img alt="QR para abrir Madriguera" src="https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=https://madriguera-sh.vercel.app"></div>
+    <div class="qr"><img id="qr" alt="QR para abrir Madriguera"></div>
     <div class="url">madriguera-sh.vercel.app</div>
     <p class="counter"><b id="n">0</b>lecciones de la clase</p>
   </section>
@@ -68,6 +68,11 @@ import { level as findLevel, subject as findSubject, badge } from "/engine/catal
 const q = new URLSearchParams(location.search);
 const onlyLevel = findLevel(q.get("l"))?.slug || "", onlySubject = findSubject(q.get("a"))?.slug || "";
 const inClass = (l) => (!onlyLevel || l.level === onlyLevel) && (!onlySubject || l.subject === onlySubject);
+// The QR opens the form with this class's course and subject, so scanned lessons land on this screen.
+const home = new URL("https://madriguera-sh.vercel.app/");
+if (onlyLevel) home.searchParams.set("l", onlyLevel);
+if (onlySubject) home.searchParams.set("a", onlySubject);
+document.getElementById("qr").src = "https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=" + encodeURIComponent(home.href);
 if (onlyLevel || onlySubject) document.getElementById("lead").textContent = `Escanea y pide la lección de ${badge(onlyLevel, onlySubject) || "hoy"}`;
 const strip = document.getElementById("strip");
 const nEl = document.getElementById("n");

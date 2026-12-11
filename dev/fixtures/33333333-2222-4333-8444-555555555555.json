@@ -56,14 +56,14 @@
       ]
     },
     "check": {
-      "question": "Si hay 2 cajas con 5 lápices cada una, ¿cuántos lápices hay?",
+      "question": "Si en una sala hay cuatro mesas y en cada mesa se sientan seis estudiantes, ¿cuántos estudiantes hay?",
       "options": [
-        "7",
-        "10",
-        "25"
+        "Diez estudiantes, porque se suma",
+        "Veinticuatro estudiantes en total",
+        "Cuarenta y seis, juntando cifras"
       ],
       "answer": 1,
-      "explain": "Son 2 grupos de 5: 5 + 5 es 10."
+      "explain": "Son cuatro grupos de seis estudiantes: seis más seis más seis más seis da veinticuatro, o sea cuatro por seis."
     }
   },
   "audio": null,

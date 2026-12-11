@@ -35,6 +35,7 @@ body{--hot:#a78bfa}
 /* Check question: a card with three options; the answer item lights the right one. */
 .check .art{display:grid;place-items:center}
 .check.answer.on{animation:none}
+.scene.check.on .art{animation:none}
 .quiz{width:min(92vw,980px);display:grid;gap:2.4vmin;padding:3vmin 3.4vmin;border-radius:.8em;background:#0b0b14b3;box-shadow:0 1em 3em #0006}
 .quiz .q{font-size:clamp(20px,min(5.2vw,4.8vh),48px);font-weight:900;line-height:1.15}
 .opts{list-style:none;display:grid;gap:1.6vmin}

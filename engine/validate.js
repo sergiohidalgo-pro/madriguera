@@ -103,7 +103,7 @@ function normalizeCheck(c) {
   const options = (Array.isArray(c.options) ? c.options : []).map((o) => text(o, 60));
   const answer = Number(c.answer);
   if (!question || options.length !== 3 || options.some((o) => !o) || !Number.isInteger(answer) || answer < 0 || answer > 2) return null;
-  return { question, options, answer, explain: text(c.explain, 200) };
+  return { question, options, answer, explain: text(c.explain, 160) };
 }
 
 export const LETTERS = ["A", "B", "C"];
