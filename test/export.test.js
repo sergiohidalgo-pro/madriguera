@@ -41,3 +41,8 @@ test("the looped music input is capped at the video length, so ffmpeg always end
   const i = args.indexOf("m.mp3");
   assert.deepEqual(args.slice(i - 5, i + 1), ["-stream_loop", "-1", "-t", "20", "-i", "m.mp3"]);
 });
+
+test("the audio padding is bounded, so the mix always ends (unbounded apad hung 9 of 25 runs)", () => {
+  const f = filter(muxArgs(plan, { video: "v.mp4", music: "m.mp3", out: "o.mp4" }));
+  assert.match(f, /apad=whole_dur=20,atrim=0:20\[a\]$/);
+});

@@ -72,7 +72,7 @@ export function muxArgs(plan, { video, music, length = plan.total, out }) {
   }
   if (mixIn.length) {
     // normalize=0: amix would otherwise divide every input's level by the number of inputs.
-    parts.push(`${mixIn.join("")}amix=inputs=${mixIn.length}:normalize=0:duration=longest,apad,atrim=0:${length}[a]`);
+    parts.push(`${mixIn.join("")}amix=inputs=${mixIn.length}:normalize=0:duration=longest,apad=whole_dur=${length},atrim=0:${length}[a]`);
     args.push("-filter_complex", parts.join(";"), "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "128k");
   } else args.push("-map", "0:v");
   args.push("-c:v", "copy", "-t", String(length), "-movflags", "+faststart", out);
