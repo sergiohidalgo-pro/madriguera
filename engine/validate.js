@@ -33,6 +33,10 @@ export function color(value, fallback) {
   return hex;
 }
 
+const attr = (tag, name) => (tag.match(new RegExp(`\\s${name}\\s*=\\s*['"]([^'"]*)['"]`, "i")) || [])[1];
+const fullFrame = (tag) =>
+  attr(tag, "width") === "400" && attr(tag, "height") === "400" && !Number(attr(tag, "x") || 0) && !Number(attr(tag, "y") || 0);
+
 export function cleanSvg(svg) {
   let s = String(svg ?? "").trim();
   const start = s.search(/<svg[\s>]/i), end = s.toLowerCase().lastIndexOf("</svg>");
@@ -42,7 +46,10 @@ export function cleanSvg(svg) {
     .replace(/<(script|style|foreignObject|image|iframe)\b[^>]*\/?>/gi, "")
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
     .replace(/\s(xlink:)?href\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*')/gi, "")
-    .replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, "none");
+    .replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, "none")
+    // The player paints the sky: a rect covering the whole 400x400 frame would box the drawing in.
+    .replace(/<rect\b[^>]*>(\s*<\/rect>)?/gi, (tag) => (fullFrame(tag) ? "" : tag))
+    .replace(/#[0-9a-f]{6}\b/gi, (hex) => (isRed(hex) ? "#f472b6" : hex));
   if (!/\sviewBox\s*=/i.test(s.slice(0, s.indexOf(">")))) s = s.replace(/<svg/i, "<svg viewBox='0 0 400 400'");
   return s;
 }

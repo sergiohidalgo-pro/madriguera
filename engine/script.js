@@ -27,7 +27,8 @@ DIBUJOS (intro_svg y el svg de cada escena)
 - intro_svg es la portada: el tema en una ilustración grande. Cada escena es una viñeta de dibujo animado que ilustra literalmente su frase (muestra, no cuentes): personajes con cara y expresión, objetos del tema y un suelo u horizonte. Estilo caricatura plana: colores saturados, contornos gruesos oscuros (stroke-width 5 a 8), sombras simples. Usa todo el cuadro sin salirte de él: nada de un ícono chico al centro.
 - Movimiento continuo: al menos 4 elementos animados por dibujo con clases distintas: float, bob, spin, wiggle, pulse, blink (ojos que parpadean), drift, pop (aparece), grow (crece desde abajo). Varía los tiempos con style='animation-delay:.6s'. Si la frase menciona un número, dibújalo: barras con grow, reloj, termómetro o el número gigante.
 - Para animar algo que necesita posición, envuélvelo: <g transform='translate(x y)'><g class='bob'>…</g></g>. Nunca pongas una clase animada en un elemento que tenga atributo transform.
-- Emojis solo como acento (<text font-size='60'>🐈</text>), máximo 2 por dibujo; lo principal son formas SVG.
+- No dibujes un rectángulo de fondo que cubra todo el cuadro: el reproductor pone el cielo con los colores de sky. Sí puedes dibujar suelo, horizonte u objetos de fondo.
+- Emojis solo como acento (<text font-size='60'>🐈</text>), máximo 2 por dibujo; lo principal son formas SVG. Nunca emojis rojos (❓ ❗ ❤️ 🔴 🍎 🍓): para preguntas dibuja el signo con <text> en un color de la paleta.
 - Prohibido: <script>, <style>, <image>, <foreignObject>, enlaces, atributos on…, url() externas y fuentes externas. Degradados en <defs> con url(#id) sí.
 
 COLOR
