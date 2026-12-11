@@ -1,4 +1,7 @@
 // /l/:id — shareable page for one lesson, with link-preview tags for WhatsApp and X.
+import { plan as timeline } from "../engine/timeline.js";
+import { playerDoc, controlsHtml, controlsCss, controllerScript } from "./_lib/player-page.js";
+
 const escape = (s = "") =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -7,7 +10,7 @@ export default async function handler(req, res) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).send("No existe");
 
   const r = await fetch(
-    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,next,mode,audio`,
+    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio`,
     { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}` } },
   );
   const lesson = (await r.json())[0];
@@ -20,23 +23,28 @@ export default async function handler(req, res) {
   // All narration plays from this top-level page: iOS Safari and installed PWAs block audio started
   // inside a sandboxed iframe. The lesson's speechSynthesis is swapped for a bridge that posts each
   // line here; we play the ElevenLabs clip when there is one, else speak it with the browser voice.
-  const ready = lesson.status === "ready" && !!lesson.html;
-  const embed = req.query.embed === "1"; // projector: no tap-to-play overlay
+  // v2 lessons are data drawn by player/player.js; v1 lessons are a full HTML page written by Claude.
+  const v2 = lesson.status === "ready" && !!lesson.data;
+  const ready = lesson.status === "ready" && (v2 || !!lesson.html);
+  const embed = req.query.embed === "1"; // projector and home page: the lesson only, no voice
   const clips = ready && Array.isArray(lesson.audio) ? lesson.audio.map((c) => c && c.url).filter(Boolean) : [];
+  const plan = v2 ? timeline(lesson.data, Array.isArray(lesson.audio) ? lesson.audio : [], { outro: lesson.data.outro !== false }) : null;
   const BRIDGE = `<script>(function(){var cur=null;function retime(d){var sp=document.querySelectorAll('.scene.on .sub span');var n=sp.length;if(!n||!(d>0))return;var st=d*0.9/n;for(var k=0;k<n;k++)sp[k].style.animationDelay=(k*st).toFixed(2)+'s';}var fake={speaking:false,pending:false,onvoiceschanged:null,getVoices:function(){return[]},cancel:function(){cur=null},speak:function(u){cur=u;var t=String(u.text||'');retime(t.split(/\\s+/).length*0.38);parent.postMessage({t:'say',text:t},'*')}};try{Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true})}catch(e){}addEventListener('message',function(e){var d=e.data;if(d==='start'){var b=document.getElementById('play');if(b)b.click();}else if(d&&d.t==='dur'){retime(d.d);}else if(d&&d.t==='end'&&cur){var u=cur;cur=null;if(u.onend)u.onend();}});})();</script>`;
-  const lessonHtml = ready
+  const lessonHtml = v2
+    ? playerDoc(lesson.data, plan)
+    : ready
     ? /<head[^>]*>/i.test(lesson.html)
       ? lesson.html.replace(/<head[^>]*>/i, (m) => m + BRIDGE)
       : BRIDGE + lesson.html
     : "";
   const unescape = (s) =>
     s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  const firstLine = ready ? unescape((lesson.html.match(/data-say="([^"]*)"/) || [])[1] || "").split("*").join("") : "";
+  const firstLine = ready && !v2 ? unescape((lesson.html.match(/data-say="([^"]*)"/) || [])[1] || "").split("*").join("") : "";
   const body =
     lesson.status === "ready"
       ? `<div class="stagewrap"><iframe sandbox="allow-scripts" srcdoc="${escape(lessonHtml)}" title="${escape(lesson.topic)}"></iframe>${
-          !embed && ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : "▶ Ver con voz 🔊"}</button>` : ""
-        }</div>`
+          !embed && ready ? `<button id="voz" class="voz">${clips.length ? "▶ Ver con voz real 🎙️" : v2 ? "▶ Ver lección" : "▶ Ver con voz 🔊"}</button>` : ""
+        }</div>${v2 && !embed ? controlsHtml(plan.total) : ""}`
       : lesson.status === "error"
         ? `<div class="wait"><div class="rabbit">🐇</div><p>Esta lección se perdió en la madriguera.</p><p><a href="/" style="color:#c4b5fd">🐇 Cava otro tema</a></p></div>`
         : `<div class="wait pending"><div class="rabbit">🐇</div>
@@ -46,6 +54,7 @@ export default async function handler(req, res) {
 <p id="fact" class="fact"></p>
 <p class="share-hint">Mientras tanto, comparte el link: la lección aparecerá aquí sola.</p></div>`;
 
+  const MUSIC_URL = `${process.env.SUPABASE_URL}/storage/v1/object/public/voces/music/${["pirata", "trailer", "nino"].includes(lesson.style) ? lesson.style : "normal"}.mp3`;
   const next = Array.isArray(lesson.next) ? lesson.next.slice(0, 3) : [];
   const STYLES = [
     ["normal", "🎬 Documental"],
@@ -84,7 +93,8 @@ export default async function handler(req, res) {
 <meta name="twitter:card" content="summary_large_image">
 <style>
   html,body{margin:0;height:100%;background:#0b0b14;color:#f5f3ff;font-family:system-ui,sans-serif}
-  .stagewrap{position:relative;height:calc(100% - 56px - var(--hole,0px))}
+  .stagewrap{position:relative;height:calc(100% - var(--bar,56px) - var(--hole,0px) - var(--ctl,0px))}
+  body.embed{--bar:0px}
   iframe{border:0;width:100%;height:100%;display:block}
   .voz{position:absolute;inset:0;margin:auto;width:min(340px,80vw);height:72px;border:0;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#22d3ee);color:#fff;font-size:1.25rem;font-weight:800;cursor:pointer;box-shadow:0 0 0 100vmax #0b0b14f0}
   body:has(.hole){--hole:64px}
@@ -96,7 +106,7 @@ export default async function handler(req, res) {
   .bar .mode{font-size:.85rem;color:#a5a3c4;border:1px solid #2a2850;border-radius:999px;padding:4px 10px}
   .bar a{color:#c4b5fd;text-decoration:none;font-weight:600}
   .bar button{background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
-  .wait{height:calc(100% - 56px);display:grid;place-content:center;text-align:center;font-size:1.3rem}
+  .wait{height:calc(100% - var(--bar,56px));display:grid;place-content:center;text-align:center;font-size:1.3rem}
   .rabbit{font-size:5rem;animation:dig 1s ease-in-out infinite alternate}
   .wait.pending{padding:0 20px;overflow-y:auto;align-content:center;gap:4px}
   .topic{font-size:clamp(1.6rem,6vw,2.6rem);margin:8px 0 16px;line-height:1.15;overflow-wrap:anywhere}
@@ -105,20 +115,21 @@ export default async function handler(req, res) {
   .stage{font-size:1.1rem;margin:14px 0 6px;color:#c4b5fd;font-weight:600}
   .fact{font-size:1rem;color:#a5a3c4;max-width:34rem;margin:8px auto;min-height:3.2em;transition:opacity .4s}
   .share-hint{font-size:.95rem;color:#a5a3c4;margin:12px 0 0}
-  @keyframes dig{to{transform:translateY(12px) rotate(-8deg)}}
+  @keyframes dig{to{transform:translateY(12px) rotate(-8deg)}}${v2 ? controlsCss : ""}
 </style></head>
-<body>
-<div class="bar"><a href="/">🐇 Madriguera</a><span class="mode">${mode === "rapida" ? "⚡ Versión rápida" : "🎨 Versión completa"}</span><button id="share">Compartir</button></div>
+<body${embed ? ' class="embed"' : ""}>
+${embed ? "" : `<div class="bar"><a href="/">🐇 Madriguera</a><span class="mode">${mode === "rapida" ? "⚡ Versión rápida" : "🎨 Versión completa"}</span><button id="share">Compartir</button></div>`}
 ${body}
-${hole}
-<script>
+${embed ? "" : hole}
+${embed ? "" : `<script>
 document.getElementById("share").onclick = async () => {
   const data = { title: ${JSON.stringify(title)}, text: "Mira esta lección absurda 🐇", url: location.href };
   if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
   else { await navigator.clipboard.writeText(location.href); document.getElementById("share").textContent = "¡Link copiado!"; }
 };
-</script>
-${!embed && ready ? `<script>
+</script>`}
+${!embed && v2 ? controllerScript({ plan, music: MUSIC_URL }) : ""}
+${!embed && ready && !v2 ? `<script>
 (function () {
   const clips = ${JSON.stringify(clips).replace(/</g, "\\u003c")};
   const first = ${JSON.stringify(firstLine).replace(/</g, "\\u003c")};
@@ -147,7 +158,7 @@ ${!embed && ready ? `<script>
   }
   // Background music per style, quiet under the voice. Web Audio gain because iOS ignores
   // <audio>.volume; it fades out when no new line arrives for a while (the lesson ended).
-  const MUSIC = ${JSON.stringify(`${process.env.SUPABASE_URL}/storage/v1/object/public/voces/music/${["pirata", "trailer", "nino"].includes(lesson.style) ? lesson.style : "normal"}.mp3`)};
+  const MUSIC = ${JSON.stringify(MUSIC_URL)};
   let actx = null, gain = null, idle = null, fallback = null;
   function startMusic() {
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
