@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madriguera · proyector</title>
+<style>
+  :root{--bg:#0b0b14;--card:#161629;--ink:#f5f3ff;--muted:#b4b2d3;--accent:#8b5cf6;--accent2:#22d3ee;--ok:#5eead4;--line:#3a3866}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{background:radial-gradient(1200px 700px at 15% -10%,#2a1a5e 0,transparent 60%),radial-gradient(900px 600px at 100% 0,#0e3a4a55 0,transparent 60%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+  .stage{display:grid;grid-template-columns:35fr 65fr;height:100vh;gap:2vw;padding:2.2vh 2vw}
+  .left{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;min-height:0;min-width:0}
+  h1{font-size:min(5.2vw,9vh);white-space:nowrap;line-height:1;margin:0;letter-spacing:-.035em}
+  h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{margin:0;color:var(--muted);font-size:min(2.1vw,3.4vh);line-height:1.25}
+  .qr{background:#fff;border-radius:2vh;padding:1.4vh;box-shadow:0 10px 50px #22d3ee33;line-height:0}
+  .qr img{width:min(19vw,34vh);height:min(19vw,34vh);display:block}
+  .url{font-size:min(2.5vw,4.2vh);font-weight:800;color:var(--accent2);letter-spacing:-.01em;overflow-wrap:anywhere}
+  .counter{margin:0;color:var(--muted);font-size:min(1.9vw,3.2vh);line-height:1.2}
+  .counter b{display:block;font-size:min(7vw,12vh);line-height:1;color:var(--ink);background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+  .bump{animation:bump .6s ease}
+  @keyframes bump{40%{transform:scale(1.25)}}
+  .right{display:flex;flex-direction:column;gap:2vh;min-height:0;min-width:0}
+  .frame{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:2.4vh;padding:.9vh;background:linear-gradient(135deg,#8b5cf633,#22d3ee22);box-shadow:0 20px 60px #7c3aed44;display:grid}
+  .frame iframe{width:100%;height:100%;border:0;border-radius:1.8vh;background:#000;display:block}
+  .frame .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:min(2.2vw,4vh);text-align:center;padding:2vw}
+  .live{position:absolute;top:-1.4vh;left:1.6vw;z-index:2;background:var(--bg);border:1px solid var(--accent2);color:var(--accent2);border-radius:999px;padding:.3vh 1vw;font-size:min(1vw,1.8vh);font-weight:800;letter-spacing:.05em}
+  .live::before{content:"";display:inline-block;width:.5vw;height:.5vw;border-radius:50%;background:var(--accent2);margin-right:.5vw;animation:blink 1.4s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  #strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.8vw;height:16vh;flex:none}
+  .card{position:relative;background:var(--card);border:1px solid #2a2850;border-radius:1.6vh;padding:1vh .7vw;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+  .card .t{font-weight:800;font-size:min(1.05vw,1.9vh);line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .card .s{align-self:flex-start;font-size:min(.8vw,1.4vh);font-weight:700;color:var(--muted);background:#ffffff10;border:1px solid #ffffff18;border-radius:999px;padding:.2vh .5vw}
+  .card.ready .s{color:var(--ok);background:#5eead41a;border-color:#5eead433}
+  .card.current{border-color:var(--accent2);box-shadow:0 0 18px #22d3ee55}
+  .card.pending{background:linear-gradient(110deg,#161629 30%,#2b2458 50%,#161629 70%);background-size:300% 100%;animation:shimmer 1.6s linear infinite}
+  .card.fresh{animation:pop .9s cubic-bezier(.2,1.4,.4,1),glow 2.2s ease-out}
+  @keyframes pop{from{transform:scale(.5);opacity:0}}
+  @keyframes glow{0%,30%{box-shadow:0 0 40px 6px #8b5cf6cc,0 0 70px #22d3ee88;border-color:var(--accent2)}}
+  @keyframes shimmer{to{background-position:-300% 0}}
+  @media (prefers-reduced-motion:reduce){.card,.card.fresh,.card.pending,.bump{animation:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <section class="left">
+    <h1>🐇 <span>Madriguera</span></h1>
+    <p class="lead">Escanea y manda tu tema absurdo</p>
+    <div class="qr"><img alt="QR para abrir Madriguera" src="https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=https://madriguera-sh.vercel.app"></div>
+    <div class="url">madriguera-sh.vercel.app</div>
+    <p class="counter"><b id="n">0</b>lecciones cavadas en vivo</p>
+  </section>
+  <section class="right">
+    <div class="frame">
+      <span class="live">EN VIVO</span>
+      <div class="empty" id="empty">🐇 Esperando la primera lección…</div>
+      <iframe id="fframe" title="Última lección" hidden></iframe>
+    </div>
+    <div id="strip" aria-live="polite"></div>
+  </section>
+</div>
+
+<script type="module">
+const strip = document.getElementById("strip");
+const nEl = document.getElementById("n");
+const frame = document.getElementById("fframe");
+const lessons = new Map();   // id -> lesson (never contains status=error)
+const fresh = new Set();     // ids that just became ready, to animate once
+let currentId = null, lastSwitch = 0, switchTimer = null, lastCount = 0;
+
+const label = { pending: "cavando…", ready: "▶ lista" };
+
+function upsert(l) {
+  if (!l || !l.id) return;
+  if (l.status === "error") { lessons.delete(l.id); return; }
+  const prev = lessons.get(l.id);
+  if (l.status === "ready" && prev && prev.status !== "ready") fresh.add(l.id);
+  if (l.status === "ready" && !prev && started) fresh.add(l.id);
+  lessons.set(l.id, { id: l.id, topic: l.topic, status: l.status, mode: l.mode, created_at: l.created_at || prev?.created_at || new Date().toISOString() });
+}
+
+const sorted = () => [...lessons.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+
+function renderStrip() {
+  const list = sorted();
+  if (list.length !== lastCount) {
+    nEl.textContent = list.length;
+    if (started) { nEl.classList.remove("bump"); void nEl.offsetWidth; nEl.classList.add("bump"); }
+    lastCount = list.length;
+  }
+  strip.replaceChildren(...list.slice(0, 8).map((l) => {
+    const el = document.createElement("div");
+    el.className = "card " + l.status + (l.id === currentId ? " current" : "") + (fresh.has(l.id) ? " fresh" : "");
+    const t = document.createElement("div"); t.className = "t";
+    // Safety: topic text only once the lesson is ready.
+    t.textContent = l.status === "ready" ? l.topic : "🐇 Alguien está cavando…";
+    const s = document.createElement("div"); s.className = "s";
+    s.textContent = (l.mode === "completa" ? "🎨 " : "⚡ ") + (label[l.status] || l.status);
+    el.append(t, s);
+    return el;
+  }));
+  fresh.clear();
+}
+
+function newestReady() { return sorted().find((l) => l.status === "ready"); }
+
+function setFeatured(id) {
+  currentId = id;
+  lastSwitch = Date.now();
+  frame.src = "/l/" + id;
+  frame.hidden = false;
+  document.getElementById("empty").hidden = true;
+}
+
+function maybeSwitch() {
+  const want = newestReady();
+  if (!want || want.id === currentId) return;
+  const wait = 20000 - (Date.now() - lastSwitch);
+  if (!currentId || wait <= 0) { clearTimeout(switchTimer); switchTimer = null; setFeatured(want.id); renderStrip(); return; }
+  if (!switchTimer) switchTimer = setTimeout(() => { switchTimer = null; maybeSwitch(); }, wait + 50);
+}
+
+let started = false;
+const cfg = await (await fetch("/api/config")).json();
+const rest = (path) =>
+  fetch(`${cfg.url}/rest/v1/${path}`, { headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` } }).then((r) => r.json());
+
+try {
+  const data = await rest("lessons?select=id,topic,status,mode,style,created_at&order=created_at.desc&limit=40");
+  (Array.isArray(data) ? data : []).forEach(upsert);
+} catch {}
+started = true;
+renderStrip();
+maybeSwitch();
+
+const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
+const sb = createClient(cfg.url, cfg.anonKey);
+sb.channel("projector")
+  .on("postgres_changes", { event: "INSERT", schema: "public", table: "lessons" }, (p) => { upsert(p.new); renderStrip(); maybeSwitch(); })
+  .on("postgres_changes", { event: "UPDATE", schema: "public", table: "lessons" }, (p) => { upsert(p.new); renderStrip(); maybeSwitch(); })
+  .subscribe();
+</script>
+</body>
+</html>
