@@ -4,5 +4,8 @@
   ],
   "functions": {
     "api/generate.js": { "maxDuration": 300 }
-  }
+  },
+  "crons": [
+    { "path": "/api/ping", "schedule": "0 12 * * *" }
+  ]
 }
