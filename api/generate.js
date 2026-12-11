@@ -141,7 +141,7 @@ async function voices(id, html, style, fast) {
   if (!lines.length) return null;
   // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
   const say = async (text) => {
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       const r = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=${fmt}`,
         {
@@ -151,7 +151,7 @@ async function voices(id, html, style, fast) {
         },
       );
       if (r.status !== 429) return r;
-      await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
+      await new Promise((ok) => setTimeout(ok, Math.min(3000, 600 * (attempt + 1)) + Math.random() * 400));
     }
     throw new Error("elevenlabs busy");
   };

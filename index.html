@@ -249,7 +249,7 @@ document.getElementById("f").onsubmit = async (e) => {
   document.getElementById("topic").value = "";
   btn.disabled = false;
   btn.textContent = "Cavar lección";
-  fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  fetch("/api/generate", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
   location.href = "/l/" + id;
 };
 </script>

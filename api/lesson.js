@@ -225,6 +225,8 @@ ${pending ? `<script>
     } catch (e) {}
   }
   setInterval(poll, 3000);
+  // Safety net: if the phone navigated away before the generate request left, ask again once.
+  setTimeout(() => fetch("/api/generate", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: ID }) }).catch(() => {}), TOTAL * 4);
 })();
 </script>` : ""}
 </body></html>`);
