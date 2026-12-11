@@ -53,6 +53,8 @@
   .help b{color:var(--ink)}
   .ideas{color:var(--muted);font-size:.95rem;line-height:1.7;margin:10px 4px 0}
   .ideas a{color:#d4c8ff;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+  .ideas .more{margin-left:6px;background:#1d1b3a;border:1px solid #7c3aed;color:#f5f3ff;border-radius:999px;padding:4px 12px;font:inherit;font-size:.9rem;cursor:pointer}
+  .ideas .more:hover{background:#7c3aed}
   .count{margin:28px 0 16px;font-size:1.1rem;color:var(--muted)}
   .count b{color:var(--ink);font-size:1.6rem}
   #wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
@@ -137,7 +139,7 @@
       <button id="go">Cavar lección</button>
     </div>
   </form>
-  <p class="ideas">Ideas: <a>historia secreta del completo italiano</a> · <a>la vida emocional de una palta</a> · <a>por qué Santiago tiene tantos perros callejeros filósofos</a></p>
+  <p class="ideas">Ideas: <span id="ideaList"></span> <button type="button" id="moreIdeas" class="more">🔄 Otras ideas</button></p>
 
   <ol class="how">
     <li><b>1.</b> Escribes una tontera</li>
@@ -231,7 +233,28 @@ if (params.get("t")) {
   if (params.get("go") === "1") setTimeout(() => document.getElementById("f").requestSubmit(), 300);
 }
 
-document.querySelectorAll(".ideas a").forEach((a) => (a.onclick = () => (document.getElementById("topic").value = a.textContent)));
+const IDEAS = [
+  "historia secreta del completo italiano", "la vida emocional de una palta", "por qué Santiago tiene tantos perros callejeros filósofos",
+  "¿las palomas tienen sindicato?", "el día que el Metro se negó a llegar a Puente Alto", "¿por qué el pebre pica más los lunes?",
+  "la rivalidad secreta entre la sopaipilla y el calzón roto", "¿los gatos fingen no entender español?", "el mote con huesillo como bebida de superhéroes",
+  "¿qué piensa un semáforo a las 3 de la mañana?", "la conspiración de los calcetines que desaparecen", "¿los cactus se sienten solos?",
+  "el cochayuyo y su pasado como tentáculo de kraken", "¿por qué el cumpleaños feliz dura tanto?", "la ópera de las micros amarillas",
+  "¿los pingüinos de Humboldt usan bufanda?", "el manual secreto de las abuelas para el frío", "¿la cordillera se aburre de estar quieta?",
+  "por qué el WiFi falla justo en la demo", "la economía de las monedas perdidas en el sillón", "¿los perros sueñan con carritos de sopaipillas?",
+  "el lado oscuro del té con leche", "¿qué haría un pulpo con tres corazones rotos?", "la guerra fría entre la mayonesa y el ketchup",
+];
+const ideaList = document.getElementById("ideaList");
+function showIdeas() {
+  const pick = [...IDEAS].sort(() => Math.random() - 0.5).slice(0, 3);
+  ideaList.replaceChildren(...pick.flatMap((t, i) => {
+    const a = document.createElement("a");
+    a.textContent = t;
+    a.onclick = () => (document.getElementById("topic").value = t);
+    return i ? [document.createTextNode(" · "), a] : [a];
+  }));
+}
+document.getElementById("moreIdeas").onclick = showIdeas;
+showIdeas();
 
 document.getElementById("f").onsubmit = async (e) => {
   e.preventDefault();
