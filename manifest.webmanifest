@@ -1,7 +1,7 @@
 {
   "name": "Madriguera",
   "short_name": "Madriguera",
-  "description": "Cualquier tema absurdo, una micro-lección animada en segundos.",
+  "description": "Micro-lecciones animadas con voz, a la medida de tu curso.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

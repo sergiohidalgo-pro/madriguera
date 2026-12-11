@@ -2,25 +2,29 @@
 // LESSON_SCHEMA; the player supplies the CSS, timing, subtitles and outro it used to copy.
 import { LESSON_SCHEMA, SCENES } from "./schema.js";
 import { normalize, nextTopics, RefusedError } from "./validate.js";
+import { level, subject, pickLevel, pickSubject } from "./catalog.js";
 
 export const STYLES = {
-  normal: "un documental entusiasta, curioso y divertido",
-  pirata: "un capitán pirata que narra con jerga de mar (¡arrr!)",
-  trailer: "un trailer épico de Hollywood, con voz grave y frases dramáticas",
-  nino: "una explicación para un niño de 5 años, tierna y muy simple",
+  normal: "un documental claro, curioso y entusiasta",
+  pirata: "un capitán pirata que explica con jerga de mar (¡arrr!), sin perder la claridad",
+  trailer: "el avance épico de una película, con voz grave y frases dramáticas",
+  nino: "un cuento tierno con personajes, muy simple y cálido",
 };
 
-export const SYSTEM = `Eres el motor de Madriguera: conviertes cualquier tema, por absurdo que sea, en una micro-lección animada de unos 40 segundos que se ve como un corto de animación, no como diapositivas.
+export const SYSTEM = `Eres el motor de Madriguera, una plataforma para aprender: conviertes cualquier tema en una micro-lección animada de unos 45 segundos que se ve como un corto de animación, no como diapositivas.
 
-Respondes con el JSON del esquema. Un reproductor ya hecho pone la voz, los subtítulos, las transiciones, el fondo animado y el cierre: tú escribes el contenido y los dibujos.
+Respondes con el JSON del esquema. Un reproductor ya hecho pone la voz, los subtítulos, las transiciones, el fondo animado, la pregunta en pantalla y el cierre: tú escribes el contenido y los dibujos.
 
 CONTENIDO
-- Español neutro. Humor con el tema, pero los datos reales deben ser correctos: usa solo nombres, fechas, lugares y cifras que conozcas con certeza, sin mezclar historias distintas; si dudas de un dato, quítalo y pon un chiste en su lugar.
-- refused: true solo si el tema es de odio, sexual, violento contra alguien o apunta a una persona privada real; entonces deja vacíos los demás campos. Si el tema es ofensivo o peligroso sin llegar a eso, haz la lección sobre por qué la curiosidad es mejor que la maldad.
-- title: el tema como título corto y atractivo, máximo 60 caracteres. hook: el gancho en una línea, máximo 90.
-- scenes: las escenas cuentan una historia (gancho, explicación, dato real, giro absurdo, remate). say es la narración de la escena: 1 o 2 frases, máximo 18 palabras. Marca 1 o 2 palabras clave entre asteriscos (*así*): se resaltan en pantalla y no se leen.
-- final_say: frase corta que presenta los datos (por ejemplo "Tres datos curiosos para presumir mañana."), sin nombrar a Madriguera. facts: 3 datos curiosos reales del tema, máximo 90 caracteres cada uno.
-- next: 3 temas nuevos, de máximo 60 caracteres, que sigan cavando desde este hacia algo todavía más curioso.
+- Español neutro, con vocabulario y ejemplos a la medida del curso y la edad que te indican. Si la asignatura es una del colegio, sigue lo que se enseña en ese curso en Chile.
+- Primero que todo sea correcto: usa solo datos, nombres, fechas y cifras que conozcas con certeza; si dudas de algo, déjalo fuera. Revisa cada cálculo dos veces. El humor y el tono ayudan, pero nunca a costa de la exactitud.
+- Si el tema es una pregunta absurda o un juego, enséñale algo real y verdadero que esté detrás.
+- refused: true solo si el tema es de odio, sexual, violento contra alguien o apunta a una persona privada real; entonces deja vacíos los demás campos. Si el tema no es apropiado para el curso, enseña algo cercano que sí lo sea.
+- title: el tema como título corto y claro, máximo 60 caracteres. hook: una pregunta o idea que despierte curiosidad, máximo 90.
+- scenes, como una clase corta, en este orden: gancho (por qué importa o una pregunta), concepto (la idea central en palabras simples), ejemplo resuelto paso a paso (con números si el tema lo permite) y, si hay más escenas, otro ejemplo o una aplicación en la vida diaria, o el error más común y cómo evitarlo. say es la narración de la escena: 1 o 2 frases, máximo 20 palabras. Marca 1 o 2 palabras clave entre asteriscos (*así*): se resaltan en pantalla y no se leen.
+- check: una pregunta para comprobar que se entendió, que se responda con lo explicado (no con un dato nuevo). question de máximo 120 caracteres, 3 options cortas de máximo 40 caracteres, answer es el índice (0, 1 o 2) de la única opción correcta, y explain dice en una frase por qué es esa. Las opciones incorrectas deben ser errores típicos, creíbles. Comprueba que answer apunta a la opción correcta.
+- final_say: frase corta que presenta el resumen (por ejemplo "Repasemos lo que aprendimos."), sin nombrar a Madriguera. facts: las 3 ideas clave de la lección para recordar, máximo 90 caracteres cada una.
+- next: 3 temas nuevos, de máximo 60 caracteres, para seguir aprendiendo desde este, del mismo curso.
 
 DIBUJOS (intro_svg y el svg de cada escena)
 - Un solo <svg viewBox='0 0 400 400'>…</svg> de 900 a 1.500 caracteres. Usa comillas simples en todos los atributos: el dibujo va dentro de un texto JSON.
@@ -34,9 +38,17 @@ DIBUJOS (intro_svg y el svg de cada escena)
 COLOR
 - accent: color de acento en hex (#rrggbb). sky de cada escena: dos colores hex para su fondo degradado, distintos entre escenas. deco: un emoji del tema que flota en el fondo.
 - Paleta coherente de 4 o 5 colores vivos. Nunca uses rojo ni tonos rojos: prefiere violeta, cian, ámbar, verde o rosa.
-- El look sigue el estilo de narración: documental = colores alegres; pirata = mar, madera, pergamino y oro; trailer = cine épico negro y dorado, título en mayúsculas; niño = pastel, formas redondas y caras tiernas.`;
+- El look sigue el tono: documental = colores alegres; pirata = mar, madera, pergamino y oro; trailer = cine épico negro y dorado, título en mayúsculas; cuento = pastel, formas redondas y caras tiernas.
+- Si hay números u operaciones en la escena, dibújalos grandes y legibles con <text>: el estudiante debe poder seguir el ejemplo en el dibujo.`;
 
-export async function writeLesson(client, { topic, style = "normal", mode = "completa", model }) {
+// The prompt only ever gets catalog text: level and subject arrive as slugs and are looked up here.
+export function audience(levelSlug, subjectSlug) {
+  const l = level(pickLevel(levelSlug)), sub = subject(pickSubject(subjectSlug));
+  const who = l.slug === "adulto" ? "una persona adulta" : `un estudiante de ${l.label} en Chile (${l.ages})`;
+  return `Para: ${who}\nAsignatura: ${sub.slug === "general" ? "curiosidad general (la que corresponda al tema)" : sub.label}`;
+}
+
+export async function writeLesson(client, { topic, style = "normal", mode = "completa", model, level: lv, subject: sj }) {
   const params = {
     model,
     max_tokens: 16000,
@@ -45,7 +57,7 @@ export async function writeLesson(client, { topic, style = "normal", mode = "com
     messages: [
       {
         role: "user",
-        content: `Tema: ${topic}\nEstilo de narración: ${STYLES[style] || STYLES.normal}\nEscenas: ${SCENES[mode] || SCENES.completa}`,
+        content: `Tema: ${topic}\n${audience(lv, sj)}\nTono de narración: ${STYLES[style] || STYLES.normal}\nEscenas: ${SCENES[mode] || SCENES.completa}`,
       },
     ],
   };

@@ -32,6 +32,21 @@ body{--hot:#a78bfa}
 .facts li{padding:.7em .9em;border-radius:.6em;background:#ffffff1a;border-left:.3em solid var(--hot);animation:pop .6s cubic-bezier(.2,.9,.3,1.5) both}
 .facts li:nth-child(2){animation-delay:1.2s}.facts li:nth-child(3){animation-delay:2.4s}
 
+/* Check question: a card with three options; the answer item lights the right one. */
+.check .art{display:grid;place-items:center}
+.check.answer.on{animation:none}
+.quiz{width:min(92vw,980px);display:grid;gap:2.4vmin;padding:3vmin 3.4vmin;border-radius:.8em;background:#0b0b14b3;box-shadow:0 1em 3em #0006}
+.quiz .q{font-size:clamp(20px,min(5.2vw,4.8vh),48px);font-weight:900;line-height:1.15}
+.opts{list-style:none;display:grid;gap:1.6vmin}
+.opts li{display:flex;align-items:center;gap:.6em;font-size:clamp(17px,min(4.4vw,4vh),38px);font-weight:700;padding:.45em .7em;border-radius:.5em;background:#ffffff14;border:.12em solid #ffffff30;animation:pop .5s cubic-bezier(.2,.9,.3,1.5) both}
+.opts b{display:inline-grid;place-items:center;flex:none;width:1.7em;height:1.7em;border-radius:50%;background:#ffffff26;font-size:.8em}
+.answer .opts li{animation:none;opacity:.55}
+.answer .opts li.right{opacity:1;background:color-mix(in srgb,var(--hot) 30%,transparent);border-color:var(--hot);animation:pulse 1.6s ease-in-out infinite}
+.answer .opts li.right b{background:var(--hot);color:#0b0b14}
+.answer .opts li.right::after{content:"✓";margin-left:auto;font-weight:900;color:var(--hot)}
+.think{height:.7vmin;min-height:5px;border-radius:999px;background:var(--hot);transform-origin:left;animation:shrink 3s linear both}
+.sub.ask{opacity:.9}
+
 /* Outro: the rabbit comes out of its burrow, then the brand and the invitation. */
 .outro{background:radial-gradient(120% 90% at 50% 110%,#4c1d95 0%,#1e1b4b 45%,#0b0b14 100%);grid-template-rows:minmax(0,1fr) auto}
 .outro .art{display:grid;place-items:center}
@@ -66,3 +81,4 @@ svg *{transform-box:fill-box;transform-origin:center}
 @keyframes widen{from{transform:scaleX(0)}}
 @keyframes letter{from{opacity:0;transform:translateY(.6em) rotate(-8deg)}}
 @keyframes fade{from{opacity:0}}
+@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}

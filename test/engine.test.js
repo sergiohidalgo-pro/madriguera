@@ -169,3 +169,57 @@ test("red inside a drawing becomes pink; other colors are untouched", () => {
   assert.match(out, /fill='#f472b6'/);
   assert.match(out, /stroke='#1e1b4b'/);
 });
+
+// ---------- v0.4: check question, line order, catalog ----------
+const check = { question: "¿Cuánto es 3 × 4?", options: ["7", "12", "34"], answer: 1, explain: "Tres grupos de cuatro son doce." };
+
+test("a check question with three options and a valid answer index is kept", () => {
+  const l = normalize({ ...reply(), check });
+  assert.deepEqual(l.check, check);
+});
+
+test("a malformed check question is dropped and the lesson goes on without it", () => {
+  for (const bad of [
+    { ...check, options: ["7", "12"] },
+    { ...check, options: ["7", "12", "34", "1"] },
+    { ...check, answer: 3 },
+    { ...check, answer: -1 },
+    { ...check, answer: 1.5 },
+    { ...check, question: " " },
+    { ...check, options: ["7", "", "34"] },
+    null,
+  ]) {
+    const l = normalize({ ...reply(), check: bad });
+    assert.equal(l.check, undefined, JSON.stringify(bad));
+    assert.equal(l.scenes.length, 3);
+  }
+});
+
+test("voice clips keep the old order (scenes, final) and the check lines go after them", () => {
+  const l = normalize({ ...reply(), check });
+  const lines = voiceLines(l);
+  assert.equal(lines.length, 3 + 1 + 2);
+  assert.equal(lines[3], l.final.say); // audio[scenes.length] is still the final line
+  assert.equal(lines[4], "¿Cuánto es 3 × 4? A: 7. B: 12. C: 34.");
+  assert.equal(lines[5], "La respuesta es la B. Tres grupos de cuatro son doce.");
+});
+
+test("the lesson plays scenes, then the question with time to think, then the answer, then the summary", () => {
+  const l = normalize({ ...reply(), check });
+  const clips = [2, 2, 2, 3, 4, 3].map((dur, i) => ({ url: `c${i}.mp3`, dur }));
+  const p = plan(l, clips);
+  assert.deepEqual(p.items.map((it) => it.kind), ["scene", "scene", "scene", "check", "answer", "final", "outro"]);
+  const q = p.items[3], a = p.items[4], f = p.items[5];
+  assert.equal(q.clip, "c4.mp3"); // question clip is stored after the final one
+  assert.equal(a.clip, "c5.mp3");
+  assert.equal(f.clip, "c3.mp3");
+  assert.equal(q.dur, 4 + 3); // spoken question plus 3 s to answer
+  assert.equal(a.dur, 3.5);
+  assert.equal(f.dur, 7); // the summary keeps its 7 s minimum
+  assert.equal(p.total, 3 * 2.5 + 7 + 3.5 + 7 + 5);
+});
+
+test("a lesson without a check question has the same timeline as before", () => {
+  const p = plan(normalize(reply()), [2, 2, 2, 3].map((dur, i) => ({ url: `c${i}.mp3`, dur })));
+  assert.deepEqual(p.items.map((it) => it.kind), ["scene", "scene", "scene", "final", "outro"]);
+});

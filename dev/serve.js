@@ -29,11 +29,22 @@ http
     try {
       const l = url.pathname.match(/^\/l\/([0-9a-f-]{36})$/i);
       if (l) return await lessonPage({ query: { ...Object.fromEntries(url.searchParams), id: l[1] } }, shim(res));
+      if (url.pathname === "/api/config") {
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify({ url: `http://localhost:${port}`, anonKey: "dev" }));
+      }
       if (url.pathname === "/rest/v1/lessons") {
         const id = (url.searchParams.get("id") || "").replace(/^eq\./, "");
-        const row = /^[0-9a-f-]{36}$/i.test(id) ? await fs.readFile(path.join(root, "dev/fixtures", `${id}.json`), "utf8").catch(() => null) : null;
         res.setHeader("Content-Type", "application/json");
-        return res.end(row ? `[${row}]` : "[]");
+        if (id) {
+          const row = /^[0-9a-f-]{36}$/i.test(id) ? await fs.readFile(path.join(root, "dev/fixtures", `${id}.json`), "utf8").catch(() => null) : null;
+          return res.end(row ? `[${row}]` : "[]");
+        }
+        // List queries (home page, projector): every fixture, filtered by eq.<value> params.
+        const dir = path.join(root, "dev/fixtures");
+        const rows = await Promise.all((await fs.readdir(dir)).filter((f) => f.endsWith(".json")).map(async (f) => ({ id: f.slice(0, -5), ...JSON.parse(await fs.readFile(path.join(dir, f), "utf8")) })));
+        const eq = [...url.searchParams].filter(([, v]) => v.startsWith("eq.")).map(([k, v]) => [k, v.slice(3)]);
+        return res.end(JSON.stringify(rows.filter((r) => eq.every(([k, v]) => String(r[k]) === v))));
       }
       if (url.pathname.startsWith("/storage/")) {
         if (!process.env.DEV_STORAGE) return res.writeHead(404).end();

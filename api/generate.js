@@ -149,7 +149,7 @@ export default async function handler(req, res) {
   const id = req.body?.id;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "bad id" });
 
-  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status,mode`)).json();
+  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status,mode,level,subject`)).json();
   const lesson = rows[0];
   if (!lesson) return res.status(404).json({ error: "not found" });
   if (lesson.status !== "pending") return res.status(200).json({ status: lesson.status });
@@ -181,7 +181,7 @@ export default async function handler(req, res) {
 }
 
 async function generateV2(id, lesson, fast, model, patch) {
-  const { lesson: data, next, usage, model: used } = await writeLesson(client, { topic: lesson.topic, style: lesson.style, mode: lesson.mode, model });
+  const { lesson: data, next, usage, model: used } = await writeLesson(client, { topic: lesson.topic, style: lesson.style, mode: lesson.mode, model, level: lesson.level, subject: lesson.subject });
   const lines = voiceLines(data);
   const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, lines, lesson.style, fast) : null;
   await patch({ data, status: "ready", next, audio });

@@ -1,10 +1,10 @@
 # 🐇 Madriguera
 
-Escribe un tema y en menos de un minuto tienes una micro-lección animada, con voz y link propio para compartir.
+Elige un tema y un curso: en menos de un minuto tienes una micro-lección animada, con voz, un ejemplo resuelto, una pregunta para comprobar y link propio para compartir.
 
-Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de lecciones sobre temas absurdos. Ahora va camino a ser una **plataforma educativa abierta**: lecciones por curso o edad, exportables a video y publicables en redes, con un motor open source que cualquiera puede correr con sus propias cuentas.
+Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de lecciones sobre temas absurdos. Desde v0.4 es una **plataforma educativa abierta**: lecciones por curso y asignatura, camino a ser exportables a video y publicables en redes, con un motor open source que cualquiera puede correr con sus propias cuentas.
 
-**En vivo:** https://madriguera-sh.vercel.app · modo proyector: https://madriguera-sh.vercel.app/proyector.html
+**En vivo:** https://madriguera-sh.vercel.app · modo sala de clases: https://madriguera-sh.vercel.app/proyector.html (opcional `?l=3b&a=matematica` para mostrar solo un curso y una asignatura)
 
 ![Madriguera: pantalla de inicio](docs/home.png)
 
@@ -16,11 +16,12 @@ Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de le
 
 ## Qué hace hoy
 
-- Cualquier tema se vuelve una lección animada de 5 escenas, con subtítulos, narración y tres datos curiosos al final.
-- Cuatro estilos de narración: documental, pirata, trailer de Hollywood o para un niño de 5.
+- Eliges curso (1° básico a IV medio, o adulto) y asignatura; el contenido se ajusta a ese nivel en Chile.
+- Cada lección es una clase corta: por qué importa, la idea central, un ejemplo resuelto, una pregunta de comprobación con tiempo para pensar y un resumen de ideas clave.
+- Cuatro tonos de narración: documental, cuento, pirata o trailer épico.
 - Dos velocidades: ⚡ Rápida (Haiku, ~25 s, liviana para el celular) y 🎨 Completa (Opus, ~1 min, más rica).
 - Cada lección tiene su link `/l/<id>` con vista previa para WhatsApp y X.
-- Un muro en vivo donde la sala ve aparecer las lecciones, y cada lección sugiere 3 temas para seguir cavando.
+- Una biblioteca filtrable por curso y asignatura que se actualiza en vivo, y cada lección sugiere 3 temas para seguir aprendiendo.
 - Cuota diaria por visitante y un presupuesto de gasto diario, para que la versión pública no se coma la cuenta.
 
 ## Hoja de ruta
@@ -49,7 +50,7 @@ Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de le
 - **Supabase:**
   - **Postgres + RLS:** tabla `lessons` legible por cualquiera, que solo el servidor escribe.
   - **Registro privado:** `generation_log` guarda tokens, caracteres de voz y costo por lección, y la IP solo como hash con sal. Sin permisos para el cliente.
-  - **Realtime:** el muro escucha `postgres_changes` sobre `lessons`.
+  - **Realtime:** la biblioteca y el modo sala de clases escuchan `postgres_changes` sobre `lessons`.
   - **Storage:** bucket público `voces` con un mp3 por escena y la música por estilo.
   - Migraciones en `supabase/migrations/`.
 

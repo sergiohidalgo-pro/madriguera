@@ -84,6 +84,36 @@
     return s;
   }
 
+  // Check question: the options appear while it is read, then a bar runs out the thinking time.
+  // The answer item shows the same card with the right option lit. Both depend only on t.
+  var LETTERS = ["A", "B", "C"];
+  function checkScene(it, reveal) {
+    var c = data.check, s = el("section", "scene check" + (reveal ? " answer" : ""));
+    var last = data.scenes[data.scenes.length - 1];
+    s.appendChild(backdrop(last.sky, "?"));
+    var art = el("div", "art"), card = el("div", "quiz");
+    card.appendChild(el("p", "q", c.question));
+    var ol = el("ol", "opts");
+    c.options.forEach(function (o, k) {
+      var li = el("li", reveal && k === c.answer ? "right" : "");
+      li.appendChild(el("b", "", LETTERS[k]));
+      li.appendChild(doc.createTextNode(o));
+      if (!reveal) li.style.animationDelay = (0.6 + k * 0.5).toFixed(2) + "s";
+      ol.appendChild(li);
+    });
+    card.appendChild(ol);
+    if (!reveal) {
+      var think = el("div", "think");
+      think.style.animationDelay = it.speak.toFixed(2) + "s";
+      think.style.animationDuration = Math.max(0.5, it.dur - it.speak).toFixed(2) + "s";
+      card.appendChild(think);
+    }
+    art.appendChild(card);
+    s.appendChild(art);
+    s.appendChild(reveal ? subtitle(c.explain ? "La respuesta es la *" + LETTERS[c.answer] + "*. " + c.explain : "La respuesta es la *" + LETTERS[c.answer] + "*.", it.speak) : el("p", "sub ask", "¿Cuál es?"));
+    return s;
+  }
+
   // ---------- build ----------
   body.style.setProperty("--hot", data.accent);
   var intro = el("div");
@@ -100,6 +130,7 @@
 
   var scenes = items.map(function (it, i) {
     if (it.kind === "outro") return outroScene();
+    if (it.kind === "check" || it.kind === "answer") return checkScene(it, it.kind === "answer");
     var s = el("section", "scene" + (it.kind === "final" ? " final" : ""));
     var art = el("div", "art");
     if (it.kind === "final") {

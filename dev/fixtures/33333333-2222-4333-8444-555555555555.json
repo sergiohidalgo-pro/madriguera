@@ -1,0 +1,71 @@
+{
+  "topic": "La multiplicación como suma de grupos",
+  "style": "normal",
+  "mode": "rapida",
+  "status": "ready",
+  "level": "3b",
+  "subject": "matematica",
+  "next": [
+    "La tabla del 5",
+    "La multiplicación por 10",
+    "¿Qué es dividir?"
+  ],
+  "data": {
+    "v": 2,
+    "lang": "es",
+    "style": "normal",
+    "title": "La multiplicación: sumar grupos iguales",
+    "hook": "¿Cómo contar 12 sin contar de uno en uno?",
+    "accent": "#22d3ee",
+    "intro_svg": "<svg viewBox='0 0 400 400'><text x='200' y='230' text-anchor='middle' font-size='120' font-weight='900' fill='#22d3ee'>3 × 4</text></svg>",
+    "scenes": [
+      {
+        "say": "Imagina *tres* bolsas con *cuatro* dulces cada una. ¿Cuántos dulces hay?",
+        "svg": "<svg viewBox='0 0 400 400'><g class='pop' style='animation-delay:0.0s'><circle cx='70' cy='150' r='14' fill='#fbbf24'/><circle cx='100' cy='150' r='14' fill='#fbbf24'/><circle cx='70' cy='190' r='14' fill='#fbbf24'/><circle cx='100' cy='190' r='14' fill='#fbbf24'/></g><g class='pop' style='animation-delay:0.3s'><circle cx='160' cy='150' r='14' fill='#fbbf24'/><circle cx='190' cy='150' r='14' fill='#fbbf24'/><circle cx='160' cy='190' r='14' fill='#fbbf24'/><circle cx='190' cy='190' r='14' fill='#fbbf24'/></g><g class='pop' style='animation-delay:0.6s'><circle cx='250' cy='150' r='14' fill='#fbbf24'/><circle cx='280' cy='150' r='14' fill='#fbbf24'/><circle cx='250' cy='190' r='14' fill='#fbbf24'/><circle cx='280' cy='190' r='14' fill='#fbbf24'/></g></svg>",
+        "sky": [
+          "#1e1b4b",
+          "#312e81"
+        ],
+        "deco": "🍬"
+      },
+      {
+        "say": "Multiplicar es *sumar grupos iguales*: cuatro más cuatro más cuatro.",
+        "svg": "<svg viewBox='0 0 400 400'><text x='200' y='220' text-anchor='middle' font-size='64' font-weight='900' fill='#f5f3ff'>4 + 4 + 4</text></svg>",
+        "sky": [
+          "#0f172a",
+          "#164e63"
+        ],
+        "deco": "➕"
+      },
+      {
+        "say": "Eso se escribe *tres por cuatro*, y da *doce*.",
+        "svg": "<svg viewBox='0 0 400 400'><text x='200' y='220' text-anchor='middle' font-size='80' font-weight='900' fill='#fbbf24'>3 × 4 = 12</text></svg>",
+        "sky": [
+          "#1e1b4b",
+          "#4c1d95"
+        ],
+        "deco": "✨"
+      }
+    ],
+    "final": {
+      "say": "Repasemos lo que aprendimos.",
+      "facts": [
+        "Multiplicar es sumar grupos iguales.",
+        "3 × 4 es lo mismo que 4 + 4 + 4.",
+        "El orden no cambia el resultado: 3 × 4 = 4 × 3."
+      ]
+    },
+    "check": {
+      "question": "Si hay 2 cajas con 5 lápices cada una, ¿cuántos lápices hay?",
+      "options": [
+        "7",
+        "10",
+        "25"
+      ],
+      "answer": 1,
+      "explain": "Son 2 grupos de 5: 5 + 5 es 10."
+    }
+  },
+  "audio": null,
+  "html": null
+}
