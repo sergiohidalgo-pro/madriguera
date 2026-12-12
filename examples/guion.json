@@ -6,30 +6,51 @@
   "scenes": [
     {
       "say": "Multiplicar 6 por 3 es juntar seis grupos de 3: 3 + 3 + 3 + 3 + 3 + 3 = 18.",
-      "svg": "<svg viewBox='0 0 400 400'><g class='bob'><text x='200' y='150' font-size='64' text-anchor='middle'>🍊🍊🍊</text><text x='200' y='230' font-size='64' text-anchor='middle'>🍊🍊🍊</text></g><text x='200' y='340' font-size='72' text-anchor='middle' font-weight='800' fill='#ffffff'>6 × 3 = 18</text></svg>",
-      "sky": ["#0ea5e9", "#7c3aed"],
+      "svg": "<svg viewBox='0 0 400 400'><g class='bob'><text x='115' y='90' font-size='40' text-anchor='middle'>🍊🍊🍊</text><text x='285' y='90' font-size='40' text-anchor='middle'>🍊🍊🍊</text><text x='115' y='160' font-size='40' text-anchor='middle'>🍊🍊🍊</text><text x='285' y='160' font-size='40' text-anchor='middle'>🍊🍊🍊</text><text x='115' y='230' font-size='40' text-anchor='middle'>🍊🍊🍊</text><text x='285' y='230' font-size='40' text-anchor='middle'>🍊🍊🍊</text></g><text x='200' y='340' font-size='72' text-anchor='middle' font-weight='800' fill='#ffffff'>6 × 3 = 18</text></svg>",
+      "sky": [
+        "#0ea5e9",
+        "#7c3aed"
+      ],
       "deco": "🍊"
     },
     {
       "say": "Un truco: la tabla del 6 es el *doble* de la tabla del 3. Si 3 por 4 es 12, entonces 6 por 4 es 24.",
       "svg": "<svg viewBox='0 0 400 400'><text x='200' y='150' font-size='70' text-anchor='middle' font-weight='800' fill='#ffffff'>3 × 4 = 12</text><g class='float'><text x='200' y='232' font-size='56' text-anchor='middle' font-weight='800' fill='#ffffff'>× 2</text></g><text x='200' y='320' font-size='70' text-anchor='middle' font-weight='800' fill='#fde047'>6 × 4 = 24</text></svg>",
-      "sky": ["#059669", "#0ea5e9"],
+      "sky": [
+        "#059669",
+        "#0ea5e9"
+      ],
       "deco": "✨"
     },
     {
       "say": "Con números pares pasa algo curioso: 6 por 2 es 12, 6 por 4 es 24 y 6 por 8 es 48. El resultado termina en el mismo número par.",
       "svg": "<svg viewBox='0 0 400 400'><text x='200' y='130' font-size='60' text-anchor='middle' font-weight='800' fill='#ffffff'>6 × 2 = 12</text><text x='200' y='220' font-size='60' text-anchor='middle' font-weight='800' fill='#ffffff'>6 × 4 = 24</text><text x='200' y='310' font-size='60' text-anchor='middle' font-weight='800' fill='#fde047'>6 × 8 = 48</text></svg>",
-      "sky": ["#d97706", "#db2777"],
+      "sky": [
+        "#d97706",
+        "#db2777"
+      ],
       "deco": "🔢"
     }
   ],
   "check": {
     "question": "¿Cuánto es 6 por 7?",
-    "options": ["42", "36", "48"],
+    "options": [
+      "42",
+      "36",
+      "48"
+    ],
     "answer": 0,
     "explain": "3 por 7 es 21, y el doble de 21 es 42."
   },
   "final_say": "Recuerda: la tabla del 6 es la tabla del 3, dos veces.",
-  "facts": ["6 × 3 = 18", "6 × 4 es el doble de 3 × 4", "6 × 8 = 48"],
-  "next": ["La tabla del 7", "El doble y la mitad", "Multiplicar por 12"]
+  "facts": [
+    "6 × 3 = 18",
+    "6 × 4 es el doble de 3 × 4",
+    "6 × 8 = 48"
+  ],
+  "next": [
+    "La tabla del 7",
+    "El doble y la mitad",
+    "Multiplicar por 12"
+  ]
 }

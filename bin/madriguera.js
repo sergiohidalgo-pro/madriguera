@@ -51,8 +51,11 @@ async function write() {
         "--tools", "", "--model", model, "--no-session-persistence", lessonRequest(req)],
       { timeoutMs: 10 * 60 * 1000 },
     );
-    const res = JSON.parse(raw);
-    if (res.is_error) throw new Error(`claude: ${res.result || res.subtype}`);
+    // `--output-format json` prints the session's events; the last one, type "result", carries
+    // the object that matched the schema in `structured_output`.
+    const events = [].concat(JSON.parse(raw));
+    const res = events.findLast((e) => e?.type === "result");
+    if (!res || res.is_error) throw new Error(`claude: ${res?.result || res?.subtype || "no result"}`);
     const reply = res.structured_output ?? JSON.parse(res.result);
     data = normalize(reply, { mode, style: req.style });
     next = nextTopics(reply.next);
