@@ -79,3 +79,27 @@ test("the command line explains its use and exits 2 without a command", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /madriguera write .* madriguera render/);
 });
+
+test("the site's voices still retry a busy ElevenLabs, upload each clip and time it from its size", async (t) => {
+  const { voices } = await import("../engine/voices.js");
+  const env = { ...process.env };
+  Object.assign(process.env, { ELEVENLABS_API_KEY: "k", SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "s" });
+  const calls = [];
+  let busy = 1;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push(String(url));
+    if (String(url).startsWith("https://api.elevenlabs.io")) {
+      if (busy-- > 0) return new Response("", { status: 429 });
+      return new Response(new Uint8Array(4000)); // 4000 bytes at 32 kbps = 1 s
+    }
+    return new Response("{}", { status: 200 });
+  });
+  try {
+    const out = await voices("abc", ["hola"], "normal", true);
+    assert.deepEqual(out, [{ text: "hola", url: "https://sb.test/storage/v1/object/public/voces/abc/0.mp3", dur: 1 }]);
+    assert.equal(calls.filter((u) => u.includes("elevenlabs")).length, 2);
+    assert.ok(calls.includes("https://sb.test/storage/v1/object/voces/abc/0.mp3"));
+  } finally {
+    process.env = env;
+  }
+});
