@@ -82,6 +82,24 @@ npm run export -- <id-de-la-lección> -o leccion.mp4
 
 El id es el de la URL `/l/<id>`; también acepta un archivo JSON con `{ data, audio, style }`. El exportador usa el mismo reproductor que el navegador y lo posiciona cuadro a cuadro, así que el video se ve igual que la lección en pantalla. En un iMac, una lección de 51 s tarda unos 2 minutos.
 
+## Motor abierto: tu guion, tu equipo, tus cuentas
+
+`madriguera` genera el video completo en tu computador, sin pasar por el sitio. Mismos requisitos que el exportador.
+
+```
+npm run madriguera -- write "La tabla del 6" --level 3b --subject matematica -o guion.json
+npm run madriguera -- render guion.json -o leccion.mp4
+```
+
+- **`write`** le pide el guion a Claude. Con `ANTHROPIC_API_KEY` usa la API; sin ella usa Claude Code (`claude -p`) con la suscripción de quien tenga la sesión abierta. `--mode rapida` (Haiku, por defecto) o `completa` (Opus).
+- **`render`** acepta el guion de `write` o uno escrito por ti o por tu propio prompt, con la forma de [`examples/guion.json`](examples/guion.json): título, escenas (`say`, `svg`, `sky`, `deco`), pregunta de comprobación, cierre y datos. Así puedes llevar a video, por ejemplo, el resumen de tu día.
+- **Voz** (`--voice`):
+  - `auto` (por defecto): usa la del guion si trae audio; si no, ElevenLabs si hay `ELEVENLABS_API_KEY`, y si no, la voz de macOS.
+  - `elevenlabs`: con tu clave, las mismas voces del sitio.
+  - `say` o `say:<Nombre>`: voz de macOS, sin costo. Prefiere español de Chile, luego latinoamericano. **Solo para uso personal:** la licencia de macOS no permite publicar ni usar comercialmente grabaciones de sus voces, así que no subas esos videos a redes.
+  - `none`: solo subtítulos.
+- `--no-outro` quita el cierre de Madriguera; `--music none` quita la música (si no, se descarga la del sitio según el tono).
+
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
