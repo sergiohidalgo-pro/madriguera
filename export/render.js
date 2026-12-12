@@ -44,7 +44,9 @@ function run(cmd, args, { input, timeoutMs = 120000 } = {}) {
 
 // ffmpeg reading HTTPS inputs (and looping one) can stall and spin; fetch the audio first, with a
 // deadline, and mix local files.
-async function download(url, file, timeoutMs = 30000) {
+// A local path (clips made by the open engine on this computer) is used as is.
+export async function download(url, file, timeoutMs = 30000) {
+  if (!/^https?:\/\//i.test(url)) return url;
   const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`download ${r.status}: ${url}`);
   await writeFile(file, Buffer.from(await r.arrayBuffer()));

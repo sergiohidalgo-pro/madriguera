@@ -7,46 +7,50 @@ const VOICES = { normal: "JBFqnCBsd6RMkjVDRZzb", pirata: "2EiwWnXFnvU5JabPnv8n",
 
 export const ttsModelFor = (fast) => (fast ? "eleven_flash_v2_5" : "eleven_multilingual_v2");
 
-export async function voices(id, lines, style, fast) {
-  // Fast mode: lighter model and a 32 kbps mp3 so phones on weak networks download little.
-  const fmt = fast ? "mp3_22050_32" : "mp3_44100_64";
-  const kbps = fast ? 32 : 64;
-  const ttsModel = ttsModelFor(fast);
-  if (!lines.length) return null;
-  // ElevenLabs allows 3 concurrent requests on this plan: 2 workers, retry on 429.
-  const say = async (text) => {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const r = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=${fmt}`,
-        {
-          method: "POST",
-          headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ text, model_id: ttsModel }),
-        },
-      );
-      if (r.status !== 429) return r;
+// Fast mode: lighter model and a 32 kbps mp3 so phones on weak networks download little.
+export const ttsFormat = (fast) => (fast ? { fmt: "mp3_22050_32", kbps: 32 } : { fmt: "mp3_44100_64", kbps: 64 });
+
+// One narration line as mp3 bytes. ElevenLabs allows 3 concurrent requests on this plan; callers
+// run 2 at a time and this retries on 429.
+export async function elevenlabsClip(text, style, fast, key = process.env.ELEVENLABS_API_KEY) {
+  const { fmt } = ttsFormat(fast);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[style] || VOICES.normal}?output_format=${fmt}`, {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ text, model_id: ttsModelFor(fast) }),
+    });
+    if (r.status === 429) {
       await new Promise((ok) => setTimeout(ok, Math.min(3000, 600 * (attempt + 1)) + Math.random() * 400));
+      continue;
     }
-    throw new Error("elevenlabs busy");
-  };
-  const pool = async (items, n, fn) => {
-    const out = new Array(items.length);
-    let next = 0;
-    await Promise.all(
-      Array.from({ length: n }, async () => {
-        while (next < items.length) {
-          const i = next++;
-          out[i] = await fn(items[i], i);
-        }
-      }),
-    );
-    return out;
-  };
+    if (!r.ok) throw new Error(`elevenlabs ${r.status}`);
+    return Buffer.from(await r.arrayBuffer());
+  }
+  throw new Error("elevenlabs busy");
+}
+
+// Runs fn over items with n workers, keeping the order of the results.
+export async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i], i);
+      }
+    }),
+  );
+  return out;
+}
+
+export async function voices(id, lines, style, fast) {
+  const { kbps } = ttsFormat(fast);
+  if (!lines.length) return null;
   try {
     return await pool(lines, 2, async (text, i) => {
-      const tts = await say(text);
-      if (!tts.ok) throw new Error(`elevenlabs ${tts.status}`);
-      const body = Buffer.from(await tts.arrayBuffer());
+      const body = await elevenlabsClip(text, style, fast);
       const path = `voces/${id}/${i}.mp3`;
       const up = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${path}`, {
         method: "POST",

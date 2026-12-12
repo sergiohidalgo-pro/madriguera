@@ -5,7 +5,11 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test",
-    "export": "node export/cli.js"
+    "export": "node export/cli.js",
+    "madriguera": "node bin/madriguera.js"
+  },
+  "bin": {
+    "madriguera": "bin/madriguera.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0"

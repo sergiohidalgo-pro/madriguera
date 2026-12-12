@@ -49,18 +49,17 @@ export function audience(levelSlug, subjectSlug) {
   return `Para: ${who}\nAsignatura: ${sub.slug === "general" ? "curiosidad general (la que corresponda al tema)" : sub.label}`;
 }
 
+// The user turn: topic, audience, tone and scene count. Shared by the API and the local engine.
+export const lessonRequest = ({ topic, style = "normal", mode = "completa", level: lv, subject: sj }) =>
+  `Tema: ${topic}\n${audience(lv, sj)}\nTono de narración: ${STYLES[style] || STYLES.normal}\nEscenas: ${SCENES[mode] || SCENES.completa}`;
+
 export async function writeLesson(client, { topic, style = "normal", mode = "completa", model, level: lv, subject: sj }) {
   const params = {
     model,
     max_tokens: 16000,
     output_config: { effort: "low", format: { type: "json_schema", schema: LESSON_SCHEMA } },
     system: SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: `Tema: ${topic}\n${audience(lv, sj)}\nTono de narración: ${STYLES[style] || STYLES.normal}\nEscenas: ${SCENES[mode] || SCENES.completa}`,
-      },
-    ],
+    messages: [{ role: "user", content: lessonRequest({ topic, style, mode, level: lv, subject: sj }) }],
   };
   // Haiku has no server-side refusal fallback; Opus gets the default fallback routing.
   const message =
