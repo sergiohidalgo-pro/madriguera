@@ -68,6 +68,8 @@ Nació en el Supabase Builder Day Santiago (10-dic-2026) como un generador de le
 | `IP_SALT` | Texto aleatorio largo para el hash de las IP |
 | `DAILY_BUDGET_USD` | Tope de gasto en 24 h, Claude y voz juntos (por defecto 2) |
 | `QUOTA_IP_RAPIDA`, `QUOTA_IP_COMPLETA` | Lecciones por IP en 24 h (por defecto 5 y 1) |
+| `OWNER_API_TOKEN` | Opcional: token de la API de dueño (16 caracteres o más); sin él la API responde 401 |
+| `OWNER_DAILY_BUDGET_USD` | Tope de gasto en 24 h de la API de dueño, aparte del de los visitantes (por defecto 1) |
 
 3. En local: `vercel env pull .env.local` y `vercel dev`.
 4. Pruebas: `npm test`.
@@ -99,6 +101,22 @@ npm run madriguera -- render guion.json -o leccion.mp4
   - `say` o `say:<Nombre>`: voz de macOS, sin costo. Prefiere español de Chile, luego latinoamericano. **Solo para uso personal:** la licencia de macOS no permite publicar ni usar comercialmente grabaciones de sus voces, así que no subas esos videos a redes.
   - `none`: solo subtítulos.
 - `--no-outro` quita el cierre de Madriguera; `--music none` quita la música (si no, se descarga la del sitio según el tono).
+
+### API de dueño
+
+Para tareas programadas (por ejemplo, una lección diaria): `POST /api/v1/lessons` con `Authorization: Bearer $OWNER_API_TOKEN`. Responde cuando la lección está lista, con `{ id, url, status, listed }`.
+
+```
+curl -s https://<tu-sitio>/api/v1/lessons -H "Authorization: Bearer $OWNER_API_TOKEN" \
+  -H "Content-Type: application/json" -d '{"topic": "La tabla del 7", "level": "3b", "subject": "matematica"}'
+curl -s https://<tu-sitio>/api/v1/lessons -H "Authorization: Bearer $OWNER_API_TOKEN" \
+  -H "Content-Type: application/json" -d "{\"script\": $(cat guion.json)}"
+```
+
+- Con `topic`, Claude escribe la lección como en el sitio (`mode` `completa` por defecto, o `rapida`).
+- Con `script`, la lección sale de tu guion (la forma de `examples/guion.json`, o una lección guardada por `write`): no se llama a Claude, solo se generan las voces. Los dibujos se limpian igual que los de Claude y el audio que traiga el guion se descarta.
+- Las lecciones quedan **fuera del muro** salvo que envíes `"listed": true`; se abren con su link y no se indexan.
+- Tiene su propio tope diario (`OWNER_DAILY_BUDGET_USD`) y no gasta el de los visitantes.
 
 ## Licencia
 

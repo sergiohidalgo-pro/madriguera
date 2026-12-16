@@ -35,8 +35,11 @@ test("the daily budget stops everyone before it is exceeded", () => {
 });
 
 test("limits fall back to defaults when variables are unset or invalid", () => {
-  assert.deepEqual(limits({}), { budget: 2, perIp: { rapida: 5, completa: 1 } });
-  assert.deepEqual(limits({ DAILY_BUDGET_USD: "abc", QUOTA_IP_COMPLETA: "3" }), { budget: 2, perIp: { rapida: 5, completa: 3 } });
+  assert.deepEqual(limits({}), { budget: 2, perIp: { rapida: 5, completa: 1 }, owner: 1 });
+  assert.deepEqual(
+    limits({ DAILY_BUDGET_USD: "abc", QUOTA_IP_COMPLETA: "3", OWNER_DAILY_BUDGET_USD: "0.5" }),
+    { budget: 2, perIp: { rapida: 5, completa: 3 }, owner: 0.5 },
+  );
 });
 
 test("costs follow the published unit prices", () => {
