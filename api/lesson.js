@@ -17,6 +17,13 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return row ? res.status(200).json({ status: row.status }) : res.status(404).json({ error: "not found" });
   }
+  // The lesson as data, for the video exporter: same access as the link, unlisted lessons included.
+  if (req.query.json === "1") {
+    const [row] = await (await supabase(`lessons?id=eq.${id}&select=status,style,data,audio`)).json();
+    if (!row?.data || row.status !== "ready") return res.status(404).json({ error: "not a ready v2 lesson" });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json(row);
+  }
   const [lesson] = await (
     await supabase(`lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio,level,subject,listed`)
   ).json();

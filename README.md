@@ -114,7 +114,7 @@ curl -s https://<tu-sitio>/api/v1/lessons -H "Authorization: Bearer $OWNER_API_T
 ```
 
 - Con `topic`, Claude escribe la lección como en el sitio (`mode` `completa` por defecto, o `rapida`).
-- Con `script`, la lección sale de tu guion (la forma de `examples/guion.json`, o una lección guardada por `write`): no se llama a Claude, solo se generan las voces. Los dibujos se limpian igual que los de Claude y el audio que traiga el guion se descarta.
+- Con `script`, la lección sale de tu guion (la forma de `examples/guion.json`, o una lección guardada por `write`): no se llama a Claude, solo se generan las voces. Los dibujos se limpian igual que los de Claude y el audio que traiga el guion se descarta. Como en el sitio, se usan hasta 6 escenas (4 en `rapida`) y cada frase se corta en 220 caracteres.
 - Las lecciones quedan **fuera del muro** salvo que envíes `"listed": true`; se abren con su link y no se indexan.
 - Tiene su propio tope diario (`OWNER_DAILY_BUDGET_USD`) y no gasta el de los visitantes.
 

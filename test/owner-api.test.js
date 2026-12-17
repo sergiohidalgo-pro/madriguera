@@ -166,3 +166,13 @@ test("the waiting screen asks the server for the status, never Supabase with the
   assert.doesNotMatch(wait.body, /rest\/v1\/lessons/);
   assert.equal((await page({ id: "99999999-2222-4333-8444-555555555555", status: "1" })).code, 404);
 });
+
+test("the video exporter reads a ready lesson through the site, unlisted ones included", async () => {
+  const { body } = await call({ script: example });
+  const res = await page({ id: body.id, json: "1" });
+  assert.equal(res.code, 200);
+  assert.equal(res.body.status, "ready");
+  assert.equal(res.body.data.title, "La tabla del 6");
+  db.lessons.push({ id: "22222222-2222-4333-8444-555555555555", topic: "Espera", status: "pending", listed: true });
+  assert.equal((await page({ id: "22222222-2222-4333-8444-555555555555", json: "1" })).code, 404);
+});
