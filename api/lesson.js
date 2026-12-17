@@ -2,6 +2,7 @@
 import { plan as timeline } from "../engine/timeline.js";
 import { playerDoc, controlsHtml, controlsCss, controllerScript } from "./_lib/player-page.js";
 import { TONES, badge } from "../engine/catalog.js";
+import { supabase } from "./_lib/supabase.js";
 
 const escape = (s = "") =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -10,11 +11,22 @@ export default async function handler(req, res) {
   const id = String(req.query.id || "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(404).send("No existe");
 
-  const r = await fetch(
-    `${process.env.SUPABASE_URL}/rest/v1/lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio,level,subject`,
-    { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}` } },
-  );
-  const lesson = (await r.json())[0];
+  // Read on the server: an unlisted lesson is hidden from the anon key, but its link still opens it.
+  if (req.query.status === "1") {
+    const [row] = await (await supabase(`lessons?id=eq.${id}&select=status`)).json();
+    res.setHeader("Cache-Control", "no-store");
+    return row ? res.status(200).json({ status: row.status }) : res.status(404).json({ error: "not found" });
+  }
+  // The lesson as data, for the video exporter: same access as the link, unlisted lessons included.
+  if (req.query.json === "1") {
+    const [row] = await (await supabase(`lessons?id=eq.${id}&select=status,style,data,audio`)).json();
+    if (!row?.data || row.status !== "ready") return res.status(404).json({ error: "not a ready v2 lesson" });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json(row);
+  }
+  const [lesson] = await (
+    await supabase(`lessons?id=eq.${id}&select=topic,style,status,html,data,next,mode,audio,level,subject,listed`)
+  ).json();
   if (!lesson) return res.status(404).send("No existe");
 
   const title = `${lesson.topic} · Madriguera`;
@@ -80,7 +92,7 @@ export default async function handler(req, res) {
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0b14">
+<meta name="theme-color" content="#0b0b14">${lesson.listed === false ? '\n<meta name="robots" content="noindex">' : ""}
 <title>${escape(title)}</title>
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(desc)}">
@@ -193,8 +205,6 @@ ${!embed && ready && !v2 ? `<script>
 </script>` : ""}
 ${pending ? `<script>
 (function () {
-  const URL_ = ${JSON.stringify(process.env.SUPABASE_URL || "").replace(/</g, "\\u003c")};
-  const KEY = ${JSON.stringify(process.env.SUPABASE_ANON_KEY || "").replace(/</g, "\\u003c")};
   const ID = ${JSON.stringify(id)};
   const TOTAL = ${JSON.stringify(mode === "rapida" ? 25 : 70)} * 1000;
   const STAGES = ["Leyendo tu tema…", "Armando la explicación…", "Revisando los datos…", "Dibujando las escenas…", "Preparando la pregunta…", "Ensayando la voz…"];
@@ -227,9 +237,8 @@ ${pending ? `<script>
   showFact(); setInterval(showFact, 5000);
   async function poll() {
     try {
-      const r = await fetch(URL_ + "/rest/v1/lessons?id=eq." + encodeURIComponent(ID) + "&select=status", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store" });
-      const rows = await r.json();
-      const st = rows && rows[0] && rows[0].status;
+      const r = await fetch("/api/lesson?status=1&id=" + encodeURIComponent(ID), { cache: "no-store" });
+      const st = r.ok ? (await r.json()).status : null;
       if (st === "ready" || st === "error") { fill.style.width = "100%"; location.reload(); }
     } catch (e) {}
   }

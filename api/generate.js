@@ -148,11 +148,17 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const id = req.body?.id;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "bad id" });
+  const { http, status } = await generate(id);
+  return res.status(http).json(status ? { status } : { error: "not found" });
+}
 
-  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status,mode,level,subject`)).json();
+// Writes (or, for a lesson queued with a script, only voices) one pending lesson.
+// Returns the HTTP status for the caller and the lesson's status.
+export async function generate(id) {
+  const rows = await (await supabase(`lessons?id=eq.${id}&select=id,topic,style,status,mode,level,subject,data,next`)).json();
   const lesson = rows[0];
-  if (!lesson) return res.status(404).json({ error: "not found" });
-  if (lesson.status !== "pending") return res.status(200).json({ status: lesson.status });
+  if (!lesson) return { http: 404, status: null };
+  if (lesson.status !== "pending") return { http: 200, status: lesson.status };
 
   const fast = lesson.mode === "rapida";
   const model = fast ? "claude-haiku-5-5" : MODEL;
@@ -168,30 +174,36 @@ export default async function handler(req, res) {
     }).catch((err) => console.error("cost log failed", id, err?.message));
 
   try {
-    const spent = ENGINE === "v2" ? await generateV2(id, lesson, fast, model, patch) : await generateV1(id, lesson, fast, model, patch);
+    // A lesson queued with a script (owner API) already has its data: it is always drawn by the v2 player.
+    const v2 = ENGINE === "v2" || !!lesson.data;
+    const spent = v2 ? await generateV2(id, lesson, fast, model, patch) : await generateV1(id, lesson, fast, model, patch);
     await logCost(spent);
-    return res.status(200).json({ status: "ready" });
+    return { http: 200, status: "ready" };
   } catch (err) {
     console.error("generate failed", id, err?.message);
     // A refused or malformed reply was still billed: log what it cost.
     if (err?.usage) await logCost({ used: err.model || model, inTok: err.usage.input_tokens || 0, outTok: err.usage.output_tokens || 0, chars: 0, cost: claudeCost(err.model || model, err.usage.input_tokens, err.usage.output_tokens) });
     await patch({ status: "error" }).catch(() => {});
-    return res.status(500).json({ status: "error" });
+    return { http: 500, status: "error" };
   }
 }
 
 async function generateV2(id, lesson, fast, model, patch) {
-  const { lesson: data, next, usage, model: used } = await writeLesson(client, { topic: lesson.topic, style: lesson.style, mode: lesson.mode, model, level: lesson.level, subject: lesson.subject });
+  const scripted = !!lesson.data;
+  const { lesson: data, next, usage, model: used } = scripted
+    ? { lesson: lesson.data, next: lesson.next, usage: null, model: "script" }
+    : await writeLesson(client, { topic: lesson.topic, style: lesson.style, mode: lesson.mode, model, level: lesson.level, subject: lesson.subject });
   const lines = voiceLines(data);
   const audio = process.env.ELEVENLABS_API_KEY ? await voices(id, lines, lesson.style, fast) : null;
   await patch({ data, status: "ready", next, audio });
   const chars = process.env.ELEVENLABS_API_KEY ? lines.join("").length : 0;
+  const words = scripted ? 0 : claudeCost(used, usage?.input_tokens, usage?.output_tokens);
   return {
     used,
     inTok: usage?.input_tokens || 0,
     outTok: usage?.output_tokens || 0,
     chars,
-    cost: claudeCost(used, usage?.input_tokens, usage?.output_tokens) + voiceCost(ttsModelFor(fast), chars),
+    cost: words + voiceCost(ttsModelFor(fast), chars),
   };
 }
 

@@ -17,12 +17,11 @@ if (!src) { console.error("usage: node export/cli.js <lesson-id | lesson.json> [
 async function load() {
   if (src.endsWith(".json")) return { lesson: JSON.parse(await readFile(src, "utf8")), base: null };
   if (!/^[0-9a-f-]{36}$/i.test(src)) throw new Error("not a lesson id");
-  const { url, anonKey } = await (await fetch(`${SITE}/api/config`)).json();
-  const r = await fetch(`${url}/rest/v1/lessons?id=eq.${src}&select=data,audio,style,status`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
-  });
-  const [row] = await r.json();
-  if (!row?.data || row.status !== "ready") throw new Error("lesson not found or not a ready v2 lesson");
+  // Read through the site, like the lesson link, so unlisted lessons export too.
+  const r = await fetch(`${SITE}/api/lesson?json=1&id=${src}`);
+  if (!r.ok) throw new Error("lesson not found or not a ready v2 lesson");
+  const row = await r.json();
+  const { url } = await (await fetch(`${SITE}/api/config`)).json();
   return { lesson: row, base: url };
 }
 

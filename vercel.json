@@ -3,7 +3,8 @@
     { "source": "/l/:id", "destination": "/api/lesson?id=:id" }
   ],
   "functions": {
-    "api/generate.js": { "maxDuration": 300 }
+    "api/generate.js": { "maxDuration": 300 },
+    "api/v1/lessons.js": { "maxDuration": 300 }
   },
   "crons": [
     { "path": "/api/ping", "schedule": "0 12 * * *" }
